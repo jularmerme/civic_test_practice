@@ -1,57 +1,47 @@
+#!/usr/bin/env node
+// Zero-dependency static server for Civics Coach.
+// Usage: npm start            -> http://localhost:3000
+//        npm run start:open   -> also opens your browser
+//        PORT=8080 npm start  -> custom port
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { exec } = require('child_process');
 
-const PORT = 8080;
-const DIST_DIR = path.join(__dirname, 'dist');
+const ROOT = path.join(__dirname, 'public');
+const PORT = parseInt(process.env.PORT, 10) || 3000;
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
+};
 
 const server = http.createServer((req, res) => {
-  let filePath = path.join(DIST_DIR, req.url === '/' ? 'index.html' : req.url);
-
-  // Prevent directory traversal
-  if (!filePath.startsWith(DIST_DIR)) {
-    filePath = path.join(DIST_DIR, 'index.html');
-  }
-
-  // Default to index.html for non-existent files (SPA)
-  if (!fs.existsSync(filePath)) {
-    filePath = path.join(DIST_DIR, 'index.html');
-  }
-
-  const ext = path.extname(filePath);
-  const contentType = {
-    '.html': 'text/html',
-    '.js': 'text/javascript',
-    '.css': 'text/css',
-    '.json': 'application/json',
-    '.png': 'image/png',
-    '.jpg': 'image/jpeg',
-    '.gif': 'image/gif',
-    '.svg': 'image/svg+xml',
-  }[ext] || 'text/plain';
-
-  fs.readFile(filePath, (err, data) => {
-    if (err) {
-      res.writeHead(404, { 'Content-Type': 'text/html' });
-      res.end('<h1>404 - Not Found</h1>');
-      return;
-    }
-
-    res.writeHead(200, { 'Content-Type': contentType });
+  let urlPath = decodeURIComponent(req.url.split('?')[0]);
+  if (urlPath.endsWith('/')) urlPath += 'index.html';
+  const file = path.normalize(path.join(ROOT, urlPath));
+  if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end('Forbidden'); }
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
+    res.writeHead(200, {
+      'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream',
+      'Cache-Control': 'no-cache',
+    });
     res.end(data);
   });
 });
 
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`\n🇺🇸 USCIS Civics Test App is running!`);
-  console.log(`\n📍 Open your browser and go to: http://localhost:${PORT}`);
-  console.log(`\nPress Ctrl+C to stop the server.\n`);
+server.on('error', (e) => {
+  console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is busy. Try: set PORT=3001 && npm start` : e.message);
+  process.exit(1);
 });
 
-server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
-    console.error(`❌ Port ${PORT} is already in use. Please try a different port.`);
-  } else {
-    console.error('Server error:', err);
+server.listen(PORT, '127.0.0.1', () => {
+  const url = `http://localhost:${PORT}`;
+  console.log(`Civics Coach running at ${url}  (Ctrl+C to stop)`);
+  console.log('Use Chrome or Edge and allow the microphone.');
+  if (process.argv.includes('--open')) {
+    const cmd = process.platform === 'win32' ? `start "" "${url}"` : process.platform === 'darwin' ? `open "${url}"` : `xdg-open "${url}"`;
+    exec(cmd);
   }
 });

@@ -1,24 +1,16 @@
 {
-  "name": "uscis-civics-test-practice",
+  "name": "uscis-civics-coach",
   "version": "1.0.0",
-  "description": "Modern, responsive web app for studying the 2025 USCIS Naturalization Civics Test (128 questions)",
-  "main": "index.html",
+  "description": "Audio-only study app for the 2025 USCIS naturalization civics test (128 questions, 30-day plan)",
+  "private": true,
+  "main": "server.js",
   "scripts": {
-    "build": "tsc",
-    "serve": "npx http-server ./docs -p 8080 -c-1"
+    "start": "node server.js",
+    "start:open": "node server.js --open",
+    "dev": "node server.js --open"
   },
-  "keywords": [
-    "USCIS",
-    "civics",
-    "naturalization",
-    "citizenship",
-    "test",
-    "study"
-  ],
-  "author": "Julian Mercado",
-  "license": "MIT",
-  "devDependencies": {
-    "tailwindcss": "^4.0.0",
-    "typescript": "^5.6.0"
-  }
+  "engines": {
+    "node": ">=16"
+  },
+  "license": "UNLICENSED"
 }
