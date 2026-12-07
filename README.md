@@ -14,18 +14,22 @@ No `npm install` is needed (no dependencies).
 ## Structure
 ```
 uscis_naturalization/
-├── package.json
-├── server.js            static server (no dependencies)
-├── README.md
-├── public/
-│   ├── index.html
-│   ├── css/styles.css
-│   └── js/
-│       ├── app.js       audio, grading, spaced repetition, UI
-│       └── data.js      128 questions + 30-day plan (window.QUESTIONS / window.PLAN)
+├── index.html           main page (must stay in the root for GitHub Pages)
+├── css/styles.css
+├── js/
+│   ├── app.js           audio, grading, spaced repetition, UI
+│   └── data.js          128 questions + 30-day plan (window.QUESTIONS / window.PLAN)
 ├── data/questions.json  raw parsed questions from the USCIS PDF
-└── docs/STUDY_PLAN.md   printable day-by-day plan (Dec 7, 2026 - Jan 5, 2027)
+├── docs/STUDY_PLAN.md   printable day-by-day plan (Dec 7, 2026 - Jan 5, 2027)
+├── server.js            tiny local server for `npm start` (no dependencies)
+├── package.json
+├── .nojekyll            makes GitHub Pages serve the files as-is
+└── README.md
 ```
+
+## Publish on GitHub Pages
+Repo > Settings > Pages > Source: "Deploy from a branch" > Branch `main`, folder `/ (root)`.
+All paths in `index.html` are relative (`css/...`, `js/...`), so it works at `https://<user>.github.io/<repo>/`. Pages uses HTTPS, which phones need for the microphone.
 
 ## Modes
 - **Listen:** reads each question and answer aloud, twice.
