@@ -184,3 +184,127 @@ details button{font:inherit}
 /* restored session after refresh */
 #session.restored #bRepeat,#session.restored #bNext,#session.restored #bPause,#session.restored #bFlip{display:none!important}
 #bResume{min-width:240px;font-size:17px;padding:16px 22px}
+
+/* top bar of the session (Home + progress) stays pinned to the top of the screen */
+.room{overflow:visible}
+.rtop{position:sticky;top:0;z-index:30;margin:-22px -22px 14px;padding:max(12px,env(safe-area-inset-top)) 22px 12px;
+  background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);border-radius:26px 26px 0 0}
+.rtop #bStop{flex:none}
+@media (max-width:700px){.rtop{margin:-16px -14px 12px;padding-left:14px;padding-right:14px}}
+
+/* Exit sits at the right end of the pinned top bar */
+.rtop .steps{margin:0 12px 0 0}
+.rtop #bStop{margin-left:12px;white-space:nowrap}
+@media (max-width:700px){.rtop .steps{margin-right:8px}.rtop #bStop{margin-left:8px;padding:9px 12px}}
+
+/* ---------- breadcrumb ---------- */
+.crumbs{position:sticky;top:max(8px,env(safe-area-inset-top));z-index:40;margin:0 0 14px}
+.crumbs ol{list-style:none;margin:0;padding:6px 8px;display:inline-flex;align-items:center;gap:2px;max-width:100%;
+  border-radius:99px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.crumbs li{display:flex;align-items:center;font-size:14px;font-weight:700;white-space:nowrap}
+.crumbs a{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:99px;text-decoration:none;
+  color:color-mix(in srgb,var(--blue) 72%,var(--ink));transition:background .2s,transform .15s}
+.crumbs a svg{width:16px;height:16px;fill:currentColor}
+.crumbs a:hover{background:color-mix(in srgb,var(--blue) 14%,transparent);transform:translateY(-1px)}
+.crumbs a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.crumbs .sep{padding:0 2px}.crumbs .sep svg{width:14px;height:14px;fill:none;stroke:var(--mute);stroke-width:2.4}
+.crumbs li.cur,.crumbs #crumbEnd:not(.hide){padding:7px 15px;border-radius:99px;font-weight:800;color:#2b1d00;
+  background:linear-gradient(135deg,var(--gold2),var(--gold));box-shadow:0 4px 14px rgba(242,181,58,.35)}
+.crumbs li.past{padding:7px 8px;color:var(--mute);background:none;box-shadow:none}
+.crumbs li.hide{display:none}
+/* the old Exit/Home button is replaced by the breadcrumb */
+.rtop #bStop{display:none!important}
+.rtop{top:62px}
+@media (max-width:700px){.crumbs li{font-size:13px}.crumbs a{padding:7px 10px}.rtop{top:58px}}
+
+#results .switch{margin-top:6px;margin-right:8px}
+#qSetInfo:empty{display:none}
+
+/* ---------- footer pinned to the bottom of the page ---------- */
+.wrap{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+.wrap>.foot{margin-top:auto}
+.wrap>#home,.wrap>#session,.wrap>#results{margin-bottom:28px}
+#home>details.glass{margin-bottom:0}
+
+/* ---------- fixed-size session card (same size for every question) ---------- */
+.room{display:flex;flex-direction:column;height:clamp(560px,calc(100dvh - 170px),780px);overflow:visible}
+.room .stage{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:2px 4px;scrollbar-width:thin;overscroll-behavior:contain}
+.room .stage::-webkit-scrollbar{width:6px}.room .stage::-webkit-scrollbar-thumb{background:var(--line);border-radius:6px}
+.room #qtext{min-height:76px;display:flex;align-items:center;justify-content:center}
+.room #qtext:empty{display:flex}
+.room #heard:empty{display:block;visibility:hidden;min-height:54px}
+.room .ctrls{flex:none;margin-top:12px;position:static}
+@media (max-width:700px){
+  .room{height:clamp(540px,calc(100dvh - 150px),760px)}
+  .room .ctrls{position:static;margin:12px 0 0;padding:0;background:none;display:flex}
+  .room .ctrls button{flex:1 1 auto;width:auto}
+  .room #qtext{min-height:64px}
+}
+@media (max-height:480px) and (orientation:landscape){.room{height:auto;min-height:100dvh}}
+
+/* ---------- v-f: no overlapping sticky bars; card fits the window ---------- */
+.crumbs{position:static!important;top:auto!important;margin:0 0 12px}
+.rtop{position:static!important;top:auto!important;margin:0 0 10px!important;padding:0!important;background:none!important;
+  border:0!important;border-radius:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;flex:none;z-index:auto}
+.room{padding:18px 22px 18px;height:clamp(520px,calc(100dvh - 235px),720px);overflow:hidden}
+.room .stage{padding-top:4px}
+#icon{flex:none}
+#status{min-height:30px}
+@media (max-width:700px){
+  .room{padding:14px;height:clamp(500px,calc(100dvh - 200px),720px)}
+}
+
+/* ---------- v-g: wider app + card fills the space between breadcrumb and footer ---------- */
+.wrap{max-width:1180px}
+.wrap>#session{flex:1 1 auto;height:auto;min-height:520px;max-height:880px;margin-bottom:28px}
+.room{height:auto}
+.room .stage{display:flex;flex-direction:column;align-items:center}
+.room #qtext{max-width:880px;width:100%;font-size:clamp(24px,2.6vw,34px)}
+.room #heard{max-width:640px;width:100%}
+.room #answerBox{max-width:680px;width:100%}
+.room .result{max-width:780px;width:100%}
+.room .chips{justify-content:center}
+.room .result b{justify-content:center}
+.room #icon{width:clamp(96px,11vh,128px);height:clamp(96px,11vh,128px)}
+@media (max-width:700px){
+  .wrap>#session{min-height:500px;max-height:none;margin-bottom:18px}
+  .room #qtext{font-size:clamp(20px,5.4vw,26px)}
+}
+@media (max-height:480px) and (orientation:landscape){.wrap>#session{min-height:100dvh;max-height:none}}
+@media (min-width:1100px){.tiles{gap:16px}.bento{gap:16px}.hero{padding:34px}.hero h2{font-size:38px}}
+
+/* drill / mock: wrong answer = red segment */
+.steps i.x{background:var(--red)}
+
+/* ---------- accounts: sign-in / sign-up pop-up ---------- */
+body.locked{overflow:hidden}
+.authOverlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;overflow:auto;background:rgba(5,10,28,.74);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.authCard{width:min(440px,100%);padding:26px;background:var(--solid);animation:in .3s ease}
+.authBrand{display:flex;align-items:center;gap:10px;margin-bottom:14px;font:700 19px Georgia,serif}
+.authCard h2{font-size:26px;margin:0 0 4px}
+.authTabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;margin:16px 0;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
+.authTabs button{border:0;background:transparent;border-radius:12px;min-height:42px;font-weight:700;color:var(--mute)}
+.authTabs button[aria-selected="true"]{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#2b1d00;box-shadow:0 4px 14px rgba(242,181,58,.35)}
+.field{margin-bottom:14px}
+.pw{position:relative}.pw input{padding-right:54px}
+.pw .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:40px;min-height:36px;padding:0;border:0;background:transparent;font-size:18px}
+.meter{height:6px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:8px}
+.meter i{display:block;height:100%;width:0;transition:width .25s,background .25s}
+.err{min-height:22px;margin:2px 0 8px;color:var(--red);font-size:13.5px;font-weight:700}
+.authGo{width:100%;min-height:52px;font-size:17px}
+.hp{position:absolute!important;left:-9999px;top:auto;width:1px;height:1px;opacity:0;overflow:hidden}
+#signOutBtn{cursor:pointer}
+.pills{flex-wrap:wrap;justify-content:flex-end}
+#heroTitle{overflow-wrap:anywhere}
+
+/* password rules checklist */
+.rules{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:12.5px;color:var(--mute)}
+.rules li{display:flex;align-items:center;gap:7px;transition:color .2s}
+.rules li:before{content:"";width:16px;height:16px;flex:none;border-radius:50%;border:2px solid var(--line);box-sizing:border-box;transition:all .2s}
+.rules li.ok{color:var(--ok);font-weight:700}
+.rules li.ok:before{content:"✓";display:grid;place-items:center;border-color:var(--ok);background:var(--ok);color:#fff;font-size:10px;line-height:1}
+.rules li.bad{color:var(--red);font-weight:700}.rules li.bad:before{border-color:var(--red)}
+.authGo:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.4);box-shadow:none;transform:none}
+@media (max-width:420px){.rules{grid-template-columns:1fr}}

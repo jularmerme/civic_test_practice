@@ -16,7 +16,7 @@ let S = Object.assign({voice:'',rate:0.95,start:new Date().toISOString().slice(0
   JSON.parse(localStorage.getItem('civ_settings')||'{}'));
 S.dyn = Object.assign({}, DEFAULT_DYN, S.dyn);
 let P = JSON.parse(localStorage.getItem('civ_progress')||'{"q":{},"done":{}}');
-const save = () => { localStorage.setItem('civ_settings',JSON.stringify(S)); localStorage.setItem('civ_progress',JSON.stringify(P)); };
+const save = () => { if(window.onSave && window.onSave()===true) return; localStorage.setItem('civ_settings',JSON.stringify(S)); localStorage.setItem('civ_progress',JSON.stringify(P)); };
 
 /* ---------- helpers ---------- */
 const shuffle = a => { a=[...a]; for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];} return a; };
@@ -265,12 +265,12 @@ function showQA(q,withAnswers){
   const res=$('#res');
   if(!withAnswers){ res.className='result'; res.innerHTML=''; return; }
   const list=answersOf(q).map(clean).filter(Boolean);
-  const need=NEED[q.id]?`<div class="mut" style="margin-bottom:8px">Give any ${NEED[q.id]} of these:</div>`:(list.length>1?'<div class="mut" style="margin-bottom:8px">Any of these is correct:</div>':'');
+  const need=NEED[q.id]?`<div class="mut" style="margin-bottom:8px">Give any ${NEED[q.id]} of these:</div>`:'';
   res.className='result on';
   res.innerHTML=`<b>💡 ${list.length>1?'Accepted answers':'Answer'}</b>${need}<div class="chips">${list.map(x=>`<span>${x}</span>`).join('')}</div>`;
 }
 async function runListen(ids,title){
-  const R=takeResume('listen');
+  window.stepRes=[]; const R=takeResume('listen');
   show('session'); ++ctl.id; $('#answerBox').classList.add('hide'); $('#bFlip').classList.add('hide'); setListenUI(true);
   try{
     if(!R) await speak(`${introTitle(title)}. ${countWord(ids.length)}. I will read each question once, then the answer.`);
@@ -289,7 +289,7 @@ async function runListen(ids,title){
   }catch(e){ if(e!=='stop') console.error(e); }
 }
 async function runDrill(ids,title,markDay){
-  const R=takeResume('drill'); show('session'); ++ctl.id; const results=R?unslim(R.results):[];
+  const R=takeResume('drill'); show('session'); ++ctl.id; const results=R?unslim(R.results):[]; window.stepRes=results.map(r=>r.ok);
   try{
     await ensureMic();
     if(!micOk){ ui('⚠️','Microphone not available',''); await speak('I cannot use the microphone. Please check the microphone settings, then tap the mic button.'); }
@@ -316,7 +316,7 @@ async function runDrill(ids,title,markDay){
 async function runMock(){
   const R=takeResume('mock');
   const need=S.s65?6:12, total=S.s65?10:20, maxWrong=total-need+1;
-  const ids=R?R.ids:shuffle(pool()).slice(0,total); show('session'); ++ctl.id; const results=R?unslim(R.results):[]; let ok=results.filter(r=>r.ok).length,bad=results.length-ok;
+  const ids=R?R.ids:shuffle(pool()).slice(0,total); show('session'); ++ctl.id; const results=R?unslim(R.results):[]; window.stepRes=results.map(r=>r.ok); let ok=results.filter(r=>r.ok).length,bad=results.length-ok;
   try{
     await ensureMic();
     if(!micOk){ ui('⚠️','Microphone not available',''); await speak('I cannot use the microphone. Please check the microphone settings, then tap the mic button.'); }
@@ -324,9 +324,9 @@ async function runMock(){
     for(let i=results.length;i<ids.length;i++){
       sessSave({kind:'mock',ids,i,results:slim(results)});
       const q=byId[ids[i]]; const a=await askQuestion(q,`Question ${i+1}`,`Question ${i+1}. `);
-      const good=grade(q,a.text); good?ok++:bad++;
+      const good=grade(q,a.text); good?ok++:bad++; window.stepRes[i]=good;
       results.push({q,ok:good,heard:a.text?a.text.split('|')[0].trim():'(no answer)'});
-      ui('…','Thank you.'); await speak('Thank you.'); await wait(500);
+      ui('…','Thank you.','','',`Question ${i+1}`); await speak('Thank you.'); await wait(500);
       if(ok>=need||bad>=maxWrong) break;
     }
     sessClear(); const pass=ok>=need;
@@ -356,7 +356,11 @@ const dueList = () => pool().filter(isDue);
 $('#bListen').onclick=()=>{ stopAll(); runListen(todaysNew(),`Day ${dayIndex()}: ${PLAN[dayIndex()-1].title}`); };
 $('#bDrill').onclick=()=>{ stopAll(); const nw=todaysNew(); const due=dueList().filter(i=>!nw.includes(i)).slice(0,12);
   runDrill([...shuffle(nw),...shuffle(due)],`Day ${dayIndex()} drill`,true); };
-$('#bDue').onclick=()=>{ stopAll(); const d=dueList(); d.length? runDrill(shuffle(d).slice(0,20),'Review of due questions',false) : alert('Nothing due now. Great work!'); };
+$('#bDue').onclick=()=>{ stopAll();
+  const tried=pool().filter(id=>P.q[id]&&P.q[id].box>=0);            // every question you have answered at least once
+  if(!tried.length){ alert('Nothing to review yet. Do a drill first.'); return; }
+  const due=tried.filter(isDue), rest=tried.filter(id=>!isDue(id)); // due ones first, mastered ones are never removed
+  runDrill([...shuffle(due),...shuffle(rest)].slice(0,20),'Review',false); };
 $('#bWeak').onclick=()=>{ stopAll(); const w=pool().filter(isWeak); w.length? runDrill(shuffle(w).slice(0,20),'Weak spots',false) : alert('No weak spots yet. Do a drill first.'); };
 $('#bMock').onclick=()=>{ stopAll(); runMock(); };
 $('#bStar').onclick=()=>{ stopAll(); runDrill(shuffle(Q.filter(q=>q.star).map(q=>q.id)),'The 20 starred questions',false); };
@@ -478,7 +482,10 @@ $('#bTestMic').onclick=micTest;
     try{
       let m=/(\d+)\s*\/\s*(\d+)/.exec(count||''), cur=0, tot=0;
       if(m){cur=+m[1];tot=+m[2];} else if((m=/Question (\d+)/.exec(count||''))){cur=+m[1];tot=S.s65?10:20;}
-      if(tot && tot<=40){ $('#steps').innerHTML=Array.from({length:tot},(_,i)=>`<i class="${i<cur-1?'f':i===cur-1?'c':''}"></i>`).join(''); }
+      if((icon==='✅'||icon==='❌')&&/^(Correct|Not quite|Marked)/.test(status||'')&&cur) (window.stepRes=window.stepRes||[])[cur-1]=(icon==='✅');
+      const answered=(icon==='✅'||icon==='❌'||icon==='💡'||/Tap Next|^Thank you/.test(status||''));   // this question is finished
+      if(tot && tot<=40){ $('#steps').innerHTML=Array.from({length:tot},(_,i)=>`<i class="${(i<cur-1||(i===cur-1&&answered))?((window.stepRes||[])[i]===false?'x':'f'):i===cur-1?'c':''}"></i>`).join(''); }
+      else if(/complete/i.test(status||'')){ $('#steps').querySelectorAll('i').forEach(x=>x.className='f'); }   // whole session done: every segment green
       const res=$('#res');
       if((icon==='✅'||icon==='❌') && /^(Correct|Not quite|Marked)/.test(status||'') && window.curQ){
         const q=window.curQ, ok=icon==='✅';
@@ -508,15 +515,23 @@ $('#bTestMic').onclick=micTest;
 
 /* ---------- quick practice: N random questions, listen or drill ---------- */
 (function(){
-  const pick=()=>shuffle(pool()).slice(0,+$('#qCount').value||5);
+  const KEY='civ_quickids';
+  const pick=()=>{ const n=+$('#qCount').value||5, p=pool();
+    let ids=[]; try{ ids=JSON.parse(localStorage.getItem(KEY)||'[]'); }catch(e){}
+    if(!(ids.length===n && ids.every(i=>p.includes(i)))){ ids=shuffle(p).slice(0,n); localStorage.setItem(KEY,JSON.stringify(ids)); }
+    return ids; };
+  const newSet=()=>{ localStorage.removeItem(KEY); const n=pick().length; const m=$('#qSetInfo'); if(m) m.textContent=`New set ready: ${n} questions`; };
   $('#qCount').value=localStorage.getItem('civ_qcount')||'5';
   $('#qCount').onchange=e=>localStorage.setItem('civ_qcount',e.target.value);
   const launch=set=>{ stopAll(); window.quickSet=set; localStorage.setItem('civ_lastquick',JSON.stringify(set)); syncRestart();
     const title='Quick practice';
     set.mode==='listen' ? runListen(set.ids,title) : runDrill(set.ids,title,false); };
+  window.launchQuick=launch;
   window.restartQuick=()=>{ const set=window.quickSet||JSON.parse(localStorage.getItem('civ_lastquick')||'null'); if(set&&set.ids&&set.ids.length) launch({ids:[...set.ids],mode:set.mode}); };
   $('#bQuickListen').onclick=()=>launch({ids:pick(),mode:'listen'});
   $('#bQuickDrill').onclick=()=>launch({ids:pick(),mode:'drill'});
+  $('#bQuickNew').onclick=newSet;
+  $('#qCount').addEventListener('change',()=>{ const m=$('#qSetInfo'); if(m) m.textContent=''; });
   ['bQuickListen','bQuickDrill'].forEach(id=>{ const b=$('#'+id); b.addEventListener('click',()=>{ try{ if('wakeLock' in navigator) navigator.wakeLock.request('screen').catch(()=>{}); }catch(e){} }); });
 })();
 
@@ -589,4 +604,75 @@ document.addEventListener('keydown',e=>{ if(e.code==='Space' && !$('#bPause').cl
     window.__resume=RS; if(RS.quick) window.quickSet=JSON.parse(localStorage.getItem('civ_lastquick')||'null');
     if(RS.kind==='listen') runListen(RS.ids,RS.title); else if(RS.kind==='drill') runDrill(RS.ids,RS.title,RS.markDay); else runMock();
   };
+})();
+
+
+/* ---------- breadcrumb: Home > <mode> [> Results] ---------- */
+(function(){
+  const crumbs=$('#crumbs'), mid=$('#crumbMid'), end=$('#crumbEnd'), sep2=$('#crumbSep2'), label=$('#crumbLabel');
+  const LABELS={bListen:"Today's Listen",bDrill:"Today's Drill",bDue:'Review Due',bWeak:'Weak Spots',bMock:'Mock Interview',bStar:'The 20 Starred',
+    bAll:'Random 20',bNum:'Question Practice',bQuickListen:'Quick Practice',bQuickDrill:'Quick Practice',bQuickAgain:'Quick Practice',bRestart:'Quick Practice'};
+  Object.keys(LABELS).forEach(id=>{ const el=$('#'+id); el&&el.addEventListener('click',()=>{ label.textContent=LABELS[id]; },true); });
+  function sync(w){
+    const on=(w==='session'||w==='results'), res=(w==='results');
+    crumbs.classList.toggle('hide',!on);
+    mid.classList.toggle('cur',!res); mid.classList.toggle('past',res);
+    if(res) mid.removeAttribute('aria-current'); else mid.setAttribute('aria-current','page');
+    end.classList.toggle('hide',!res); sep2.classList.toggle('hide',!res);
+    if(res) end.setAttribute('aria-current','page'); else end.removeAttribute('aria-current');
+  }
+  const _show=show; show=function(w){ _show(w); sync(w); };
+  $('#crumbHome').onclick=e=>{ e.preventDefault(); $('#bStop').click(); };   // same as Exit: stop audio, forget the session, go home
+  // restored after a refresh: pick the right label
+  const RS=sessLoad();
+  if(RS){ label.textContent = RS.quick?'Quick Practice' : RS.kind==='mock'||(RS.kind==='results'&&RS.mock)?'Mock Interview' : RS.kind==='listen'?'Listen' : RS.kind==='drill'?'Drill' : 'Practice'; }
+  sync(!$('#results').classList.contains('hide')?'results':!$('#session').classList.contains('hide')?'session':'home');
+
+  // when any session finishes, no segment may stay yellow
+  const _finish=finish; finish=function(){ _finish(); $('#steps').querySelectorAll('i.c').forEach(x=>x.className=(window.stepRes&&window.stepRes[[...x.parentNode.children].indexOf(x)]===false)?'x':'f'); };
+})();
+
+
+/* ---------- Quick practice: switch between Listen and Drill on the SAME questions ---------- */
+(function(){
+  const b=$('#bSwitch');
+  const other=()=>{ const q=window.quickSet; return q&&q.mode==='listen'?'drill':'listen'; };
+  const label=()=> other()==='drill' ? '🎤 Drill these same questions' : '🎧 Listen to these same questions';
+  const go=()=>{ const q=window.quickSet; if(q) window.launchQuick({ids:[...q.ids],mode:other()}); };
+  b.onclick=go;
+  const _finish=finish;
+  finish=function(){ _finish(); if(window.quickSet){ b.textContent=label(); b.classList.remove('hide'); } };
+  const _show=show; show=function(w){ _show(w); if(w==='session') b.classList.add('hide'); };
+  const res=$('#results');
+  new MutationObserver(()=>{ if(window.quickSet && !res.classList.contains('hide') && !res.querySelector('.switch')){
+      const x=document.createElement('button'); x.className='btn b-red switch'; x.textContent=label(); x.onclick=go;
+      const home=res.querySelector('#bHome'); home ? home.parentNode.insertBefore(x,home) : res.appendChild(x); } })
+    .observe(res,{childList:true,subtree:true});
+  ['bListen','bDrill','bDue','bWeak','bMock','bStar','bAll','bNum'].forEach(id=>{ const el=$('#'+id); el&&el.addEventListener('click',()=>b.classList.add('hide'),true); });
+})();
+
+
+/* ---------- clean slate when a new session starts (no leftover question from the previous mode) ---------- */
+function resetSessionView(){
+  window.curQ=null; window.stepRes=[];
+  ['#qtext','#heard','#micMsg','#count'].forEach(id=>{ const el=$(id); if(el) el.textContent=''; });
+  const res=$('#res'); if(res){ res.className='result'; res.innerHTML=''; }
+  const hd=$('#heard'); if(hd) hd.classList.remove('on');
+  $('#steps').innerHTML='';
+  $('#answerBox').classList.add('hide');
+  ['bFlip','bResume','bSwitch','bRestart'].forEach(id=>{ const b=$('#'+id); b&&b.classList.add('hide'); });
+  $('#bNext').classList.remove('hide'); $('#bRepeat').classList.remove('hide');
+  $('#session').classList.remove('restored','live-on');
+  ui('🔊','Getting ready…','','','');
+}
+(function(){
+  const _show=show;
+  show=function(w){
+    const wasSession=!$('#session').classList.contains('hide');
+    if(w==='session' && !wasSession) resetSessionView();      // coming from home or results
+    _show(w);
+  };
+  // switching mode while a session screen is already open (e.g. Listen -> Drill via the switch button)
+  ['bSwitch','bRestart','bQuickAgain','bResume'].forEach(id=>{ const b=$('#'+id); b&&b.addEventListener('click',()=>resetSessionView(),true); });
+  const _stop=stopAll; stopAll=function(){ _stop(); if(!$('#session').classList.contains('hide')) resetSessionView(); };
 })();

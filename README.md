@@ -39,3 +39,8 @@ All paths in `index.html` are relative (`css/...`, `js/...`), so it works at `ht
 
 ## Before the interview
 Q23, 29, 30, 38, 39, 57, 61, 62 depend on who holds office. Check https://www.uscis.gov/citizenship/testupdates the week of your interview and edit them in Settings. Rhode Island's governor changes in January 2027.
+
+## Accounts
+- `npm start` saves every account automatically to `data/users.json` in this folder (the file is git-ignored). Passwords are never stored, only a salted PBKDF2-SHA256 hash.
+- Passwords need 8+ characters with a lowercase letter, a capital letter and a special character, typed twice.
+- Without the server (for example GitHub Pages) accounts stay in the browser; use Settings > Export / Import backup.
