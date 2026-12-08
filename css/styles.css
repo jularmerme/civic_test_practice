@@ -308,3 +308,27 @@ body.locked{overflow:hidden}
 .rules li.bad{color:var(--red);font-weight:700}.rules li.bad:before{border-color:var(--red)}
 .authGo:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.4);box-shadow:none;transform:none}
 @media (max-width:420px){.rules{grid-template-columns:1fr}}
+
+/* ---------- privacy & cookie consent ---------- */
+.gated .wrap{display:none!important}
+.cookieOverlay{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:16px;overflow:auto;
+  background:radial-gradient(900px 500px at 85% -10%,var(--glow),transparent 60%),linear-gradient(180deg,var(--bg),var(--bg2))}
+body:not(.gated) .cookieOverlay{background:rgba(5,10,28,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.cookieCard{width:min(640px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:26px;background:var(--solid);animation:in .3s ease}
+.cookieCard h2{font-size:27px;margin:0 0 6px}
+.cSum{list-style:none;margin:16px 0 12px;padding:0;display:grid;gap:8px}
+.cSum li{position:relative;padding:10px 14px 10px 42px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font-size:14.5px}
+.cSum li:before{content:"✓";position:absolute;left:12px;top:50%;transform:translateY(-50%);width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--ok);color:#fff;font-size:12px;font-weight:900}
+.cMore{margin:10px 0 4px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.cMore>summary{cursor:pointer;padding:12px 14px;font-weight:700;list-style:none;color:color-mix(in srgb,var(--blue) 72%,var(--ink))}
+.cMore>summary::-webkit-details-marker{display:none}
+.cMore>summary:after{content:" ▾"}.cMore[open]>summary:after{content:" ▴"}
+.cBody{padding:0 16px 14px;max-height:min(46vh,360px);overflow:auto;font-size:14px;line-height:1.55;border-top:1px solid var(--line)}
+.cBody h3{font:700 16px Georgia,serif;margin:16px 0 4px}
+.cBody p{margin:4px 0}.cBody ul{margin:6px 0;padding-left:20px}.cBody li{margin:4px 0}
+.cBody code{font-size:12.5px;padding:1px 6px;border-radius:6px;background:var(--bg2)}
+.cBtns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.cBtns .btn,.cBtns .ghost{flex:1 1 200px;min-height:50px}
+#privacyLink{color:color-mix(in srgb,var(--blue) 72%,var(--ink));font-weight:700;text-decoration:underline;text-underline-offset:3px}
+#privacyLink:hover{text-decoration:none}
+@media (max-width:520px){.cookieCard{padding:20px}.cookieCard h2{font-size:23px}}

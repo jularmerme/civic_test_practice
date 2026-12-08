@@ -44,3 +44,9 @@ Q23, 29, 30, 38, 39, 57, 61, 62 depend on who holds office. Check https://www.us
 - `npm start` saves every account automatically to `data/users.json` in this folder (the file is git-ignored). Passwords are never stored, only a salted PBKDF2-SHA256 hash.
 - Passwords need 8+ characters with a lowercase letter, a capital letter and a special character, typed twice.
 - Without the server (for example GitHub Pages) accounts stay in the browser; use Settings > Export / Import backup.
+
+## Privacy & cookies
+- `js/consent.js` runs first. The app (`data.js`, `app.js`, `auth.js`) loads only after the visitor accepts the privacy & cookie notice; the choice is stored as `civ_consent`.
+- The app sets no cookies and has no analytics, ads or third-party scripts. It uses local storage / IndexedDB only for the account, progress and settings.
+- The notice is reopened from the footer link "Privacy & Cookies", where consent can be withdrawn and local data erased.
+- Optional: set `CONTACT_EMAIL` at the top of `js/consent.js` to show a contact address in the notice.
