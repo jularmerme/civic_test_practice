@@ -1,7 +1,7 @@
 /* Civics Coach service worker: lets the app install and run offline.
    Network first (you always get the newest version when online), cached copy when offline.
    It never touches /api/ (the local accounts file) and only caches this site's own files. */
-const CACHE = 'civics-20261209n';
+const CACHE = 'civics-20261209p';
 const ASSETS = ['./', 'index.html', 'privacy.html', 'css/styles.css', 'js/consent.js', 'js/data.js', 'js/app.js', 'js/auth.js', 'js/planner.js', 'js/datepicker.js', 'js/celebrate.js', 'js/pwa.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 

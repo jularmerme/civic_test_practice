@@ -3,7 +3,7 @@
    Only the consent record itself is written before acceptance. */
 (function(){
 'use strict';
-var POLICY=1, KEY='civ_consent', SV='20261209n';
+var POLICY=1, KEY='civ_consent', SV='20261209p';
 var CONTACT_EMAIL='';                                   // optional: put a public contact email here to show it in the notice
 var UPDATED='December 9, 2026';
 var booted=false;
@@ -71,7 +71,7 @@ function build(review){
   gate.setAttribute('role','dialog'); gate.setAttribute('aria-modal','true'); gate.setAttribute('aria-labelledby','cTitle');
   gate.innerHTML=`
   <div class="cookieCard glass">
-    <div class="authBrand"><div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z"/></svg></div><b>Civics Coach</b></div>
+    <div class="authBrand"><div class="logo"><img src="icons/icon-192.png" alt="" width="42" height="42"></div><b>Civics Coach</b></div>
     <h2 id="cTitle">Your privacy &amp; cookies</h2>
     <p class="mut" style="font-size:14.5px">`+(review?'Here is how this app uses your device. You can close this window, or withdraw your consent.':'Please review and accept before you continue. Nothing is loaded until you do.')+`</p>
     <ul class="cSum">
