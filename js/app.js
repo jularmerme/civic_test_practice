@@ -1,6 +1,7 @@
 /* Civics Coach - audio-only study app for the 2025 USCIS civics test. No dependencies. */
 const $ = s => document.querySelector(s);
-const Q = window.QUESTIONS, PLAN = window.PLAN;
+const Q = window.QUESTIONS, PLAN_DEFAULT = window.PLAN;
+let PLAN = PLAN_DEFAULT;   // swapped for the user's own plan (S.plan) once they build one, see syncPlan()
 const byId = Object.fromEntries(Q.map(q => [q.id, q]));
 const DYN = {23:'senators',29:'rep',30:'speaker',38:'president',39:'vp',57:'chief',61:'governor',62:'capital'};
 const DYN_LABEL = {senators:'Q23 State senators (separate with ;)',rep:'Q29 Your U.S. representative',speaker:'Q30 Speaker of the House',
@@ -27,16 +28,26 @@ const clean = s => s.replace(/\[[^\]]*\]/g,'').replace(NUMPAREN,'$1').replace(/[
 // intro: say the question count once ("Quick practice: 5 questions" + "5 questions" was repeated)
 const introTitle = t => String(t||'').replace(/[:,]?\s*\d+\s+(random\s+)?questions?\s*$/i,'').trim();
 const countWord = n => n===1 ? '1 question' : n+' questions';
+let _planRef;
+function syncPlan(){
+  const ref = S.plan || null;
+  if (ref === _planRef) return;
+  if (ref) { if (!window.expandPlan) return; PLAN = window.expandPlan(ref); }
+  else PLAN = PLAN_DEFAULT;
+  _planRef = ref;
+}
 function dayIndex(){
-  if (S.dayOv) return S.dayOv;
+  syncPlan();
+  if (S.dayOv) return Math.min(S.dayOv, PLAN.length);
   const d = Math.floor((Date.now() - new Date(S.start+'T00:00:00').getTime())/DAY)+1;
-  return Math.min(30, Math.max(1, d));
+  return Math.min(PLAN.length, Math.max(1, d));
 }
 const prog = id => P.q[id] || (P.q[id] = {box:-1,last:0,ok:0,bad:0});
 const isWeak = id => { const p=P.q[id]; return p && (p.box<=0 && p.bad>0 || p.bad>p.ok); };
 const isDue = id => { const p=P.q[id]; return p && p.box>=0 && Date.now() >= p.last + INTERVAL[Math.min(p.box,4)]*DAY; };
 
 function todaysNew(day){
+  syncPlan();
   const dd = day||dayIndex(), d = PLAN[dd-1], p = pool();
   let ids = [];
   if (d.new.length) ids = d.new;
@@ -44,7 +55,7 @@ function todaysNew(day){
   else if (d.type==='weak') ids = p.filter(isWeak);
   else ids = p.filter(isWeak);
   ids = ids.filter(id=>p.includes(id));
-  if (d.type==='weak' && dd===26) ids = [...new Set([...ids, ...Q.filter(q=>q.star).map(q=>q.id)])];
+  if (d.type==='weak' && (d.starred || (!S.plan && dd===26))) ids = [...new Set([...ids, ...Q.filter(q=>q.star).map(q=>q.id)])];
   if (!ids.length) ids = shuffle(p).slice(0,8);
   return ids;
 }
@@ -402,7 +413,7 @@ async function runMock(){
     }
     sessClear(); const pass=ok>=need;
     await speak(pass?`Congratulations. You answered ${ok} questions correctly. You passed the civics test.`:`You answered ${ok} correctly. Unfortunately you did not reach ${need}. Let's review.`);
-    results.forEach(r=>commit(r.q.id,r.ok)); { const md=window.mockDay||(dayIndex()>=27?dayIndex():0); window.mockDay=0; if(md){ P.done[md]=true; save(); } }
+    results.forEach(r=>commit(r.q.id,r.ok)); { const md=window.mockDay||((PLAN[dayIndex()-1]&&PLAN[dayIndex()-1].type==='mock')?dayIndex():0); window.mockDay=0; if(md){ P.done[md]=true; save(); } }
     showResults(results,true,need); finish();
   }catch(e){ if(e!=='stop') console.error(e); }
 }
@@ -443,21 +454,22 @@ $('#bNext').onclick=()=>{ ctl.skip&&ctl.skip(); };
 
 function refresh(){
   const d=dayIndex(), p=PLAN[d-1];
-  $('#dayLabel').textContent=`Day ${d} of 30`;
-  $('#todayInfo').innerHTML=`<b>Day ${d} of 30:</b> ${p.title}. ${p.new.length?`New questions: ${p.new.map(n=>'#'+n).join(', ')}.`:''} Due for review: <b>${dueList().length}</b>. ${S.s65?'<span class="pill-65">65/20 mode</span>':''}`;
+  $('#dayLabel').textContent=`Day ${d} of ${PLAN.length}`;
+  $('#todayInfo').innerHTML=`<b>Day ${d} of ${PLAN.length}:</b> ${p.title}. ${p.new.length?`New questions: ${p.new.map(n=>'#'+n).join(', ')}.`:''} Due for review: <b>${dueList().length}</b>. ${S.s65?'<span class="pill-65">65/20 mode</span>':''}`;
   const ids=pool(), mast=ids.filter(i=>P.q[i]&&P.q[i].box>=3).length;
   $('#masteryBar').style.width=(100*mast/ids.length)+'%'; $('#masteryTxt').textContent=`Mastered ${mast} / ${ids.length} questions (answered correctly 3+ times in a row)`;
   $('#planTbl').innerHTML=PLAN.map(x=>{const ic={learn:'📘',review:'🔁',weak:'⚠️',mock:'🎤',final:'🏁'}[x.type]||'📘';
     const t=x.new.length?'#'+x.new[0]+'–#'+x.new[x.new.length-1]:x.type==='review'?'Category review':x.type==='weak'?'Missed questions':x.type==='mock'?'Mock interview':'Final polish';
     return `<div class="day ${x.day===d?'today':''} ${P.done[x.day]?'done':''}" title="${x.title}"><b>DAY ${x.day}</b><i>${ic}</i><small>${t}</small></div>`;}).join('');
 }
+function fillDayOv(){ const ov=$('#dayOv'); ov.innerHTML=''; ov.add(new Option('Auto (by date)',0)); for(let i=1;i<=PLAN.length;i++) ov.add(new Option('Day '+i,i)); ov.value=S.dayOv; ov.onchange=e=>{S.dayOv=+e.target.value;save();refresh();}; }
 function initSettings(){
   const fill=()=>{ const sel=$('#voice'); sel.innerHTML=''; synth.getVoices().filter(v=>v.lang.startsWith('en')).forEach(v=>{ const o=new Option(`${v.name} (${v.lang})`,v.name); sel.add(o); }); sel.value=S.voice||sel.options[0]?.value||''; if(!S.voice&&sel.value){S.voice=sel.value;} };
   fill(); synth.onvoiceschanged=fill;
   $('#voice').onchange=e=>{S.voice=e.target.value;save();}; $('#rate').value=S.rate; $('#rate').oninput=e=>{S.rate=+e.target.value;save();};
   $('#strict').value=S.strict||'normal'; $('#strict').onchange=e=>{S.strict=e.target.value;save();};
   $('#start').value=S.start; $('#start').onchange=e=>{S.start=e.target.value;save();refresh();};
-  const ov=$('#dayOv'); ov.add(new Option('Auto (by date)',0)); for(let i=1;i<=30;i++) ov.add(new Option('Day '+i,i)); ov.value=S.dayOv; ov.onchange=e=>{S.dayOv=+e.target.value;save();refresh();};
+  syncPlan(); fillDayOv();
   [['s65','s65'],['showText','showText'],['hands','hands']].forEach(([id,k])=>{ const el=$('#'+id); el.checked=S[k]; el.onchange=()=>{S[k]=el.checked;save();refresh();}; });
   $('#dynFields').innerHTML=Object.entries(DYN_LABEL).map(([k,l])=>`<div><label>${l}</label><input data-k="${k}" value="${S.dyn[k]}"></div>`).join('');
   document.querySelectorAll('#dynFields input').forEach(i=>i.onchange=()=>{S.dyn[i.dataset.k]=i.value;save();});
@@ -821,7 +833,7 @@ $('#bNext').onclick=()=>navigate('next');
   }
   grid.addEventListener('click',e=>{
     const b=e.target.closest&&e.target.closest('button.d'); if(!b) return;
-    const d=+b.dataset.day; if(!(d>=1&&d<=30)) return;
+    const d=+b.dataset.day; if(!(d>=1&&d<=PLAN.length)) return;
     d===sel?close():open(d);
   });
   function start(fn){

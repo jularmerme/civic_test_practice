@@ -25,16 +25,31 @@ function pwProblem(pw){
   return '';
 }
 function defaultSettings(){ return {voice:'',rate:0.95,start:new Date().toISOString().slice(0,10),dayOv:0,s65:false,strict:'normal',showText:false,hands:true,dyn:{}}; }
+function sanitizePlan(p){
+  if(!p||typeof p!=='object'||!DATE_RX.test(String(p.start))||!DATE_RX.test(String(p.end))||!Array.isArray(p.days)) return null;
+  if(p.days.length<5||p.days.length>120) return null;
+  const T=['learn','review','weak','mock','final'], cats=new Set((window.QUESTIONS||[]).map(q=>q.cat)), days=[];
+  for(const d of p.days){
+    if(!d||typeof d!=='object'||!T.includes(d.t)) return null;
+    const o={t:d.t};
+    if(d.t==='learn'){ o.n=(Array.isArray(d.n)?d.n:[]).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=128).slice(0,128); if(d.s) o.s=1; }
+    if(d.t==='review'){ o.c=(Array.isArray(d.c)?d.c:[]).map(x=>String(x)).filter(x=>cats.has(x)).slice(0,8); }
+    if(d.t==='weak'&&d.st) o.st=1;
+    days.push(o);
+  }
+  const mode=['interview','range','days'].includes(p.mode)?p.mode:'days';
+  return {mode,start:p.start,end:p.end,iv:DATE_RX.test(String(p.iv||''))?p.iv:'',days};
+}
 function sanitizeSettings(s){
   const o=defaultSettings(); if(!s||typeof s!=='object') return o;
   o.voice=stripCtl(s.voice).slice(0,200);
   const r=Number(s.rate); if(r>=0.5&&r<=1.5) o.rate=r;
   if(typeof s.start==='string'&&DATE_RX.test(s.start)) o.start=s.start;
-  const dv=Number(s.dayOv); if(Number.isInteger(dv)&&dv>=0&&dv<=30) o.dayOv=dv;
+  const dv=Number(s.dayOv); if(Number.isInteger(dv)&&dv>=0&&dv<=120) o.dayOv=dv;
   o.s65=s.s65===true; o.showText=s.showText===true; o.hands=s.hands!==false;
   if(STRICTS.includes(s.strict)) o.strict=s.strict;
   const dyn={}; if(s.dyn&&typeof s.dyn==='object') for(const k of Object.keys(DYN_LABEL)) if(typeof s.dyn[k]==='string') dyn[k]=stripCtl(s.dyn[k]).slice(0,200);
-  o.dyn=dyn; return o;
+  o.dyn=dyn; const pl=sanitizePlan(s.plan); if(pl) o.plan=pl; return o;
 }
 function sanitizeProgress(p){
   const out={q:{},done:{},act:{}}; if(!p||typeof p!=='object') return out;
@@ -45,9 +60,10 @@ function sanitizeProgress(p){
     out.q[n]={box:Math.max(-1,Math.min(4,Math.trunc(+e.box)||0)),last:Math.max(0,+e.last||0),ok:Math.max(0,Math.trunc(+e.ok)||0),bad:Math.max(0,Math.trunc(+e.bad)||0)};
   }
   const d=(p.done&&typeof p.done==='object')?p.done:{};
-  for(const k of Object.keys(d)){ if(/^\d{1,2}$/.test(k)&&+k>=1&&+k<=30&&d[k]) out.done[+k]=true; }
+  for(const k of Object.keys(d)){ if(/^\d{1,3}$/.test(k)&&+k>=1&&+k<=120&&d[k]) out.done[+k]=true; }
   const a=(p.act&&typeof p.act==='object')?p.act:{};
   for(const k of Object.keys(a)){ if(DATE_RX.test(k)&&a[k]) out.act[k]=1; }
+  if(typeof p.cel==='string'&&/^[0-9]{1,3}\|\d{4}-\d{2}-\d{2}$/.test(p.cel)) out.cel=p.cel;
   return out;
 }
 function sanitizeUser(u){
@@ -107,7 +123,7 @@ window.onSave=function(){
 
 /* ---------- sign-in state ---------- */
 function setUser(u,fresh){
-  me=u; localStorage.setItem(CUR_KEY,String(u.id));
+  me=u; window.civName=u.name; localStorage.setItem(CUR_KEY,String(u.id));
   P=u.progress; if(!P.q) P.q={}; if(!P.done) P.done={}; if(!P.act) P.act={};
   S=Object.assign(defaultSettings(),u.settings); S.dyn=Object.assign({},DEFAULT_DYN,S.dyn||{});
   if(fresh){ try{ stopAll(); sessClear(); }catch(e){} ['civ_lastquick','civ_quickids'].forEach(k=>localStorage.removeItem(k)); window.quickSet=null; show('home'); }
@@ -119,7 +135,7 @@ function setUser(u,fresh){
 function signOut(){
   try{ stopAll(); sessClear(); }catch(e){}
   ['civ_lastquick','civ_quickids'].forEach(k=>localStorage.removeItem(k)); window.quickSet=null;
-  localStorage.removeItem(CUR_KEY); me=null; show('home');
+  localStorage.removeItem(CUR_KEY); me=null; window.civName=''; show('home');
   $('#heroTitle').textContent='Ready for your interview'; $('#signOutBtn').classList.add('hide');
   openModal(DB.users.length?'in':'up');
 }
@@ -136,7 +152,7 @@ function tab(which){
   $('#formUp').classList.toggle('hide',!up); $('#formIn').classList.toggle('hide',up);
   $('#tabUp').setAttribute('aria-selected',String(up)); $('#tabIn').setAttribute('aria-selected',String(!up));
   $('#authTitle').textContent=up?'Create your account':'Welcome back';
-  $('#authSub').textContent=up?'Your progress is saved under your account on this device.':'Sign in to continue your 30-day plan.';
+  $('#authSub').textContent=up?'Your progress is saved under your account on this device.':'Sign in to continue your study plan.';
   setErr('#suErr',''); setErr('#siErr',''); openedAt=Date.now(); updateRules();
   setTimeout(()=>{ const f=$(up?'#suName':'#siEmail'); f&&f.focus(); },50);
 }

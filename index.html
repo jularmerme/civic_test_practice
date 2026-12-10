@@ -14,7 +14,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Civics Coach - Audio Study (2025 Test)</title>
-<link rel="stylesheet" href="css/styles.css?v=20261209h">
+<link rel="stylesheet" href="css/styles.css?v=20261209n">
 </head>
 <body class="gated">
 <noscript><div style="padding:24px;font:16px sans-serif">Civics Coach needs JavaScript to run. Please enable it and reload the page.</div></noscript>
@@ -51,7 +51,7 @@
  </section>
 
  <div class="bento">
-  <div class="glass stat" style="--c:rgba(59,107,255,.18)"><div class="ic">📅</div><b id="stDay">1</b><span>Plan day of 30</span></div>
+  <div class="glass stat" style="--c:rgba(59,107,255,.18)"><div class="ic">📅</div><b id="stDay">1</b><span id="stDayOf">Plan day of 30</span></div>
   <div class="glass stat" style="--c:rgba(24,179,137,.18)"><div class="ic">✅</div><b id="stMastered">0</b><span>Questions mastered</span></div>
   <div class="glass stat" style="--c:rgba(242,181,58,.22)"><div class="ic">🔁</div><b id="stDue">0</b><span>Due for review</span></div>
   <div class="glass stat" style="--c:rgba(224,75,75,.18)"><div class="ic">🎯</div><b id="stAcc">&ndash;</b><span>Answer accuracy</span></div>
@@ -77,10 +77,33 @@
   <button class="glass tile" id="bAll" style="--c:linear-gradient(135deg,#c08bff,#7a4bff)"><div class="e">🎲</div><b>Random 20</b><small>Mixed from all 128</small></button>
  </div>
 
- <h3 class="h">30-day plan <small>Dec 7 &rarr; Jan 5</small></h3>
+ <details class="glass pbCard" id="planBuilder">
+  <summary><span>🗓 Build my study plan<small id="pbState">Using the default 30-day plan</small></span></summary>
+  <div class="pbBody">
+   <p class="mut">Tell the app when you need to be ready. It spreads the questions over your days: the 20 starred first, then the rest by topic, then review, weak spots, mock interviews and a light final day.</p>
+   <div class="set">
+    <div><label for="pbMode">How do you want to set it?</label>
+     <select id="pbMode"><option value="interview">My interview date</option><option value="range">Start and end dates</option><option value="days">Number of study days</option></select></div>
+    <div id="pbF_interview"><label for="pbInterview">Interview date</label><input type="date" id="pbInterview"></div>
+    <div id="pbF_range" class="hide pbTwo"><div><label for="pbStart">Start date</label><input type="date" id="pbStart"></div><div><label for="pbEnd">End date</label><input type="date" id="pbEnd"></div></div>
+    <div id="pbF_days" class="hide"><label for="pbDays">Study days (5 to 120)</label><input type="number" id="pbDays" min="5" max="120" step="1" value="30" inputmode="numeric"></div>
+   </div>
+   <div class="pbPrev" id="pbPreview" aria-live="polite"></div>
+   <div class="pbWarn" id="pbWarn" role="alert"></div>
+   <div class="pbBtns">
+    <button type="button" class="btn b-gold" id="pbCreate">Create my plan</button>
+    <button type="button" class="ghost hide" id="pbRebuild" title="Spread what is left over the days that remain">↻ Rebuild from today</button>
+    <button type="button" class="ghost hide" id="pbDefault">Use the default 30-day plan</button>
+   </div>
+   <div class="pbMsg" id="pbMsg" role="status"></div>
+  </div>
+ </details>
+
+ <h3 class="h"><span id="planTitle">30-day plan</span> <small id="planRange">Dec 7 &rarr; Jan 5</small></h3>
  <section class="glass plan">
   <div class="days" id="planTbl"></div>
   <div class="mut" style="margin-top:12px;font-size:12.5px">Tap any day to listen to it or drill it.</div>
+  <button type="button" class="ghost hide" id="celebrateBtn" style="margin-top:12px">🎉 View my congratulations</button>
   <div class="dayPanel hide" id="dayPanel" role="region" aria-live="polite">
     <div class="dpText"><b id="dpTitle"></b><span class="mut" id="dpMeta"></span></div>
     <div class="dpBtns">
@@ -121,7 +144,7 @@
     <input type="file" id="importFile" accept=".json,application/json" class="hide">
   </div>
   <p class="mut">Voice answers need Chrome or Edge with a microphone and an internet connection.</p>
-  <button class="ghost" id="bTestMic">🔧 Test microphone</button> <button class="ghost bad" id="reset">Reset all progress</button>
+  <button class="ghost" id="bTestMic">🔧 Test microphone</button> <button class="ghost" id="bPreviewCel">🎉 Preview the finish message</button> <button class="ghost bad" id="reset">Reset all progress</button>
   <div id="diag"></div>
  </details>
 </div>
@@ -175,6 +198,7 @@
 <footer class="foot">
   <div class="copy">&copy; <span id="copyYear">2026</span> Civics Coach. All rights reserved.</div>
   <div class="copy">Designed &amp; built by <b>Julian Mercado</b></div>
+  <div class="copy srcnote">Questions and answers: official USCIS study material, not created by the developer. <a href="https://www.uscis.gov/sites/default/files/document/questions-and-answers/2025-Civics-Test-128-Questions-and-Answers.pdf" target="_blank" rel="noopener noreferrer">View the USCIS PDF</a></div>
   <div class="copy"><a href="#privacy" id="privacyLink">Privacy &amp; Cookies</a> &middot; <a href="privacy.html" id="privacyPage" target="_blank" rel="noopener">Privacy policy page</a></div>
 </footer>
 </div>
@@ -216,6 +240,11 @@
     <p class="mut" style="font-size:12.5px;margin:14px 0 0;text-align:center">Saved only on this device. Nothing is sent anywhere.</p>
   </div>
 </div>
-<script src="js/consent.js?v=20261209h"></script>
+<div class="updateBar hide" id="updateBar" role="status" aria-live="polite">
+  <span class="ubText"><b>New version available</b><small>Reload to get the latest improvements.</small></span>
+  <button type="button" class="btn b-gold" id="updateReload">Reload</button>
+  <button type="button" class="ghost" id="updateLater">Later</button>
+</div>
+<script src="js/consent.js?v=20261209n"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
    Only the consent record itself is written before acceptance. */
 (function(){
 'use strict';
-var POLICY=1, KEY='civ_consent', SV='20261209h';
+var POLICY=1, KEY='civ_consent', SV='20261209n';
 var CONTACT_EMAIL='';                                   // optional: put a public contact email here to show it in the notice
 var UPDATED='December 9, 2026';
 var booted=false;
@@ -15,7 +15,7 @@ function setConsent(){ try{ localStorage.setItem(KEY,JSON.stringify({accepted:tr
 function loadApp(){
   if(booted) return; booted=true;
   document.body.classList.remove('gated');
-  var list=['js/data.js','js/app.js','js/auth.js','js/pwa.js'];
+  var list=['js/data.js','js/app.js','js/auth.js','js/planner.js','js/datepicker.js','js/celebrate.js','js/pwa.js'];
   (function next(i){
     if(i>=list.length) return;
     var s=document.createElement('script'); s.src=list[i]+'?v='+SV;
@@ -29,6 +29,7 @@ function showMsg(t){ var m=$('#consentMsg'); if(m) m.textContent=t; }
 var NOTICE=`
 <h3>1. Who we are</h3>
 <p>Civics Coach is a study tool for the USCIS naturalization civics test, designed and built by Julian Mercado. It is an independent practice tool and is not affiliated with or endorsed by USCIS or any government agency.</p>
+<p><b>Source of the questions.</b> The 128 civics questions and their answers are the official study material published by U.S. Citizenship and Immigration Services (USCIS) for the 2025 naturalization civics test (form M-1778). They were not created or designed by Julian Mercado. Civics Coach only uses them for practice, and adds its own study plan, audio features and interface. Read the original document at <a href="https://www.uscis.gov/sites/default/files/document/questions-and-answers/2025-Civics-Test-128-Questions-and-Answers.pdf" target="_blank" rel="noopener noreferrer">USCIS: 2025 Civics Test, 128 Questions and Answers (PDF)</a>. Some answers change with elections and appointments, so always check <a href="https://www.uscis.gov/citizenship/testupdates" target="_blank" rel="noopener noreferrer">uscis.gov/citizenship/testupdates</a> before your interview.</p>
 
 <h3>2. Cookies and similar technologies</h3>
 <p><b>This app does not set any cookies.</b> It uses your browser's <i>local storage</i> and <i>IndexedDB</i>, which work like &ldquo;strictly necessary&rdquo; cookies: they only keep the app working. There is <b>no advertising, no analytics, no tracking pixels and no third-party cookies or scripts</b>.</p>
