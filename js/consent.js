@@ -3,7 +3,7 @@
    Only the consent record itself is written before acceptance. */
 (function(){
 'use strict';
-var POLICY=1, KEY='civ_consent', SV='20261209p';
+var POLICY=1, KEY='civ_consent', SV='20261209q';
 var CONTACT_EMAIL='';                                   // optional: put a public contact email here to show it in the notice
 var UPDATED='December 9, 2026';
 var booted=false;
@@ -37,7 +37,7 @@ var NOTICE=`
 <h3>3. What is stored on your device</h3>
 <ul>
 <li><code>civ_consent</code>: your choice on this notice.</li>
-<li><code>civ_users</code>, <code>civ_current</code>, <code>civ_lock</code>: your account (name, email, internal ID, a salted password hash, never the password itself), who is signed in, and a failed-sign-in counter.</li>
+<li><code>civ_users</code>, <code>civ_current</code>, <code>civ_lock</code>: your account (name, email, internal ID, a salted hash of your password and of your recovery code, never the password or the code itself), who is signed in, and a failed-sign-in counter.</li>
 <li><code>civ_progress</code>, <code>civ_settings</code>, <code>civ_session</code>, <code>civ_lastquick</code>, <code>civ_quickids</code>, <code>civ_qcount</code>, <code>civ_theme</code>: your study progress, preferences, and the session in progress so you can resume it after a refresh. The session may briefly keep the text of answers you spoke or typed.</li>
 <li><code>civ_fs</code> (IndexedDB): a link to a <code>users.json</code> file, only if you choose one.</li>
 <li>Offline copy (Cache Storage): after you accept, a service worker saves a copy of the app&rsquo;s own files (pages, styles, scripts, icons) so it can be installed and work without internet. It never stores your account or answers.</li>

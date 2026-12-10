@@ -58,12 +58,17 @@ function cleanUser(u) {
   if (!NAME_RX.test(name) || email.length > 254 || !EMAIL_RX.test(email)) return null;
   if (!p || typeof p.salt !== 'string' || typeof p.hash !== 'string' || !SALT_RX.test(p.salt) || !HASH_RX.test(p.hash)) return null;
   if (!Number.isInteger(p.iter) || p.iter < 100000 || p.iter > 2000000) return null;
-  return {
+  const r = u.rec;                                                     // optional recovery-code hash (never the code itself)
+  const rec = (r && typeof r === 'object' && typeof r.salt === 'string' && typeof r.hash === 'string' && SALT_RX.test(r.salt) && HASH_RX.test(r.hash)
+    && Number.isInteger(r.iter) && r.iter >= 100000 && r.iter <= 2000000) ? { iter: r.iter, salt: r.salt, hash: r.hash, created: Number(r.created) || 0 } : null;
+  const out = {
     id: u.id, name, email,
     pass: { alg: 'PBKDF2-SHA256', iter: p.iter, salt: p.salt, hash: p.hash },
     createdAt: Number(u.createdAt) || Date.now(), updatedAt: Number(u.updatedAt) || 0,
     progress: plain(u.progress) || {}, settings: plain(u.settings) || {},
   };
+  if (rec) out.rec = rec;
+  return out;
 }
 function cleanDB(o) {
   const out = { version: 1, updatedAt: Date.now(), users: [] };

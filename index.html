@@ -14,7 +14,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Civics Coach - Audio Study (2025 Test)</title>
-<link rel="stylesheet" href="css/styles.css?v=20261209p">
+<link rel="stylesheet" href="css/styles.css?v=20261209q">
 </head>
 <body class="gated">
 <noscript><div style="padding:24px;font:16px sans-serif">Civics Coach needs JavaScript to run. Please enable it and reload the page.</div></noscript>
@@ -144,6 +144,13 @@
     <input type="file" id="importFile" accept=".json,application/json" class="hide">
   </div>
   <p class="mut">Voice answers need Chrome or Edge with a microphone and an internet connection.</p>
+  <h4>Password &amp; recovery</h4>
+  <div class="mut" id="recState"></div>
+  <div class="set">
+    <div><label for="recCurPass">Current password</label><div class="pw"><input id="recCurPass" type="password" maxlength="128" autocomplete="current-password"><button type="button" class="eye" data-eye="recCurPass" aria-label="Show or hide password">👁</button></div></div>
+  </div>
+  <button class="ghost" id="bNewRec">🔑 Create a new recovery code</button>
+  <div class="err" id="recSetMsg" role="status"></div>
   <button class="ghost" id="bTestMic">🔧 Test microphone</button> <button class="ghost" id="bPreviewCel">🎉 Preview the finish message</button> <button class="ghost bad" id="reset">Reset all progress</button>
   <div id="diag"></div>
  </details>
@@ -236,7 +243,35 @@
         <div class="pw"><input id="siPass" type="password" maxlength="128" autocomplete="current-password" required><button type="button" class="eye" data-eye="siPass" aria-label="Show or hide password">👁</button></div></div>
       <div class="err" id="siErr" role="alert"></div>
       <button class="btn b-gold authGo" type="submit">Sign in</button>
+      <button type="button" class="linkBtn" id="bForgot">Forgot your password?</button>
     </form>
+    <form id="formReset" class="hide" novalidate>
+      <div class="field"><label for="rsEmail">Email</label><input id="rsEmail" type="email" maxlength="254" autocomplete="username" inputmode="email" required></div>
+      <div class="field"><label for="rsCode">Recovery code</label><input id="rsCode" class="codeInput" type="text" maxlength="19" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" required></div>
+      <div class="field"><label for="rsPass">New password</label>
+        <div class="pw"><input id="rsPass" type="password" maxlength="128" autocomplete="new-password" required><button type="button" class="eye" data-eye="rsPass" aria-label="Show or hide password">👁</button></div>
+        <div class="meter" id="rsMeter"><i></i></div>
+        <ul class="rules" id="rsRules" aria-live="polite">
+          <li data-r="len">At least 8 characters</li>
+          <li data-r="low">A lowercase letter (a-z)</li>
+          <li data-r="up">A capital letter (A-Z)</li>
+          <li data-r="sp">A special character (! @ # $ % ...)</li>
+          <li data-r="match">Both passwords match</li>
+        </ul></div>
+      <div class="field"><label for="rsPass2">Retype new password</label>
+        <div class="pw"><input id="rsPass2" type="password" maxlength="128" autocomplete="new-password" required><button type="button" class="eye" data-eye="rsPass2" aria-label="Show or hide password">👁</button></div></div>
+      <div class="err" id="rsErr" role="alert"></div>
+      <button class="btn b-gold authGo" type="submit">Reset password</button>
+      <button type="button" class="linkBtn" id="bBackIn">&larr; Back to sign in</button>
+      <p class="mut" style="font-size:12.5px;margin:12px 0 0;text-align:center">Accounts made before this feature have no recovery code yet. Sign in and create one in Settings.</p>
+    </form>
+    <div id="recPanel" class="hide">
+      <div class="recBox"><span class="recLabel">Your recovery code</span><div class="recCode" id="recCode"></div></div>
+      <div class="recBtns"><button type="button" class="ghost" id="bRecCopy">📋 Copy</button><button type="button" class="ghost" id="bRecSave">⬇ Download .txt</button></div>
+      <div class="mut" id="recNote" role="status" style="min-height:22px;text-align:center"></div>
+      <label class="sw" style="margin:6px 0 14px"><input type="checkbox" id="recSaved"> I saved my recovery code</label>
+      <button type="button" class="btn b-gold authGo" id="recGo" disabled>Continue</button>
+    </div>
     <p class="mut" style="font-size:12.5px;margin:14px 0 0;text-align:center">Saved only on this device. Nothing is sent anywhere.</p>
   </div>
 </div>
@@ -245,6 +280,6 @@
   <button type="button" class="btn b-gold" id="updateReload">Reload</button>
   <button type="button" class="ghost" id="updateLater">Later</button>
 </div>
-<script src="js/consent.js?v=20261209p"></script>
+<script src="js/consent.js?v=20261209q"></script>
 </body>
 </html>

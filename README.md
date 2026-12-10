@@ -84,6 +84,7 @@ Questions 23, 29, 30, 38, 39, 57, 61 and 62 depend on who holds office when you 
 ## Accounts and data
 - Accounts live in the browser's local storage. With `npm start`, they are also saved to `data/users.json` in the project folder (git-ignored, never published).
 - Passwords are never stored, only a salted PBKDF2-SHA256 hash. Passwords need 8+ characters with a lowercase letter, a capital letter and a special character, typed twice.
+- **Forgot your password?** At sign-up you get a one-time **recovery code** (16 characters, only its hash is stored). On the sign-in screen, **Forgot your password?** takes your email and the code and sets a new password; your progress is kept and a fresh recovery code is issued. Accounts made earlier can create a code in **Settings > Password & recovery** (needs the current password). There is no email service, so a lost password with no recovery code cannot be reset.
 - Each account gets an internal numeric ID (1 to 999999) that its progress is stored under.
 - On the hosted site, or any host without the server, accounts stay in that browser on that device. They are **not** shared between devices. Use **Settings > Export / Import backup** to move them.
 

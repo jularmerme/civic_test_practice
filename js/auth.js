@@ -75,8 +75,11 @@ function sanitizeUser(u){
   if(typeof p.salt!=='string'||typeof p.hash!=='string') return null;
   if(!/^[A-Za-z0-9+\/=]{16,200}$/.test(p.salt)||!/^[A-Za-z0-9+\/=]{40,200}$/.test(p.hash)) return null;
   if(!(Number.isInteger(p.iter)&&p.iter>=100000&&p.iter<=2000000)) return null;
-  return {id,name,email,pass:{alg:'PBKDF2-SHA256',iter:p.iter,salt:p.salt,hash:p.hash},
+  const rc=u.rec, rec=(rc&&typeof rc==='object'&&typeof rc.salt==='string'&&typeof rc.hash==='string'&&/^[A-Za-z0-9+\/=]{16,200}$/.test(rc.salt)&&/^[A-Za-z0-9+\/=]{40,200}$/.test(rc.hash)&&Number.isInteger(rc.iter)&&rc.iter>=100000&&rc.iter<=2000000)?{iter:rc.iter,salt:rc.salt,hash:rc.hash,created:Number(rc.created)||0}:null;
+  const out={id,name,email,pass:{alg:'PBKDF2-SHA256',iter:p.iter,salt:p.salt,hash:p.hash},
     createdAt:Number(u.createdAt)||Date.now(),updatedAt:Number(u.updatedAt)||0,progress:sanitizeProgress(u.progress),settings:sanitizeSettings(u.settings)};
+  if(rec) out.rec=rec;
+  return out;
 }
 function sanitizeDB(o){
   const out={version:1,updatedAt:0,users:[]}; if(!o||typeof o!=='object'||!Array.isArray(o.users)) return out;
@@ -110,7 +113,7 @@ function merge(inc){
   for(const u of inc.users){
     const ex=DB.users.find(x=>x.email===u.email);
     if(!ex){ if(DB.users.some(x=>x.id===u.id)) u.id=nextId(); DB.users.push(u); added++; }
-    else if(ex!==me&&(u.updatedAt||0)>(ex.updatedAt||0)){ ex.name=u.name; ex.pass=u.pass; ex.progress=u.progress; ex.settings=u.settings; ex.updatedAt=u.updatedAt; updated++; }
+    else if(ex!==me&&(u.updatedAt||0)>(ex.updatedAt||0)){ ex.name=u.name; ex.pass=u.pass; if(u.rec) ex.rec=u.rec; else delete ex.rec; ex.progress=u.progress; ex.settings=u.settings; ex.updatedAt=u.updatedAt; updated++; }
   }
   persist(); return {added,updated};
 }
@@ -130,7 +133,7 @@ function setUser(u,fresh){
   closeModal();
   $('#heroTitle').textContent='Hi '+u.name;             // textContent only: user text is never parsed as HTML
   $('#signOutBtn').classList.remove('hide'); $('#signOutBtn').title='Signed in as '+u.name;
-  $('#dayOv').innerHTML=''; initSettings(); refresh();
+  $('#dayOv').innerHTML=''; initSettings(); refresh(); recStatus();
 }
 function signOut(){
   try{ stopAll(); sessClear(); }catch(e){}
@@ -148,19 +151,20 @@ const clearFails=()=>localStorage.removeItem(LOCK_KEY);
 /* ---------- modal ---------- */
 const setErr=(id,m)=>{ $(id).textContent=m||''; };
 function tab(which){
-  const up=which==='up';
-  $('#formUp').classList.toggle('hide',!up); $('#formIn').classList.toggle('hide',up);
-  $('#tabUp').setAttribute('aria-selected',String(up)); $('#tabIn').setAttribute('aria-selected',String(!up));
-  $('#authTitle').textContent=up?'Create your account':'Welcome back';
-  $('#authSub').textContent=up?'Your progress is saved under your account on this device.':'Sign in to continue your study plan.';
-  setErr('#suErr',''); setErr('#siErr',''); openedAt=Date.now(); updateRules();
-  setTimeout(()=>{ const f=$(up?'#suName':'#siEmail'); f&&f.focus(); },50);
+  const up=which==='up', rs=which==='reset', inn=!up&&!rs;
+  $('#formUp').classList.toggle('hide',!up); $('#formIn').classList.toggle('hide',!inn); $('#formReset').classList.toggle('hide',!rs); $('#recPanel').classList.add('hide');
+  $('.authTabs').classList.toggle('hide',rs);
+  $('#tabUp').setAttribute('aria-selected',String(up)); $('#tabIn').setAttribute('aria-selected',String(inn));
+  $('#authTitle').textContent=up?'Create your account':rs?'Reset your password':'Welcome back';
+  $('#authSub').textContent=up?'Your progress is saved under your account on this device.':rs?'Enter your email and your recovery code. Your progress is kept.':'Sign in to continue your study plan.';
+  setErr('#suErr',''); setErr('#siErr',''); setErr('#rsErr',''); openedAt=Date.now(); updateRules(); updateReset();
+  setTimeout(()=>{ const f=$(up?'#suName':rs?'#rsEmail':'#siEmail'); f&&f.focus(); },50);
 }
 function openModal(which){ $('#authModal').classList.remove('hide'); document.body.classList.add('locked'); $('.wrap').inert=true; tab(which||(DB.users.length?'in':'up')); }
-function closeModal(){ $('#authModal').classList.add('hide'); document.body.classList.remove('locked'); $('.wrap').inert=false; ['#suPass','#suPass2','#siPass'].forEach(i=>{ $(i).value=''; $(i).type='password'; }); }
-function meter(pw){
+function closeModal(){ $('#authModal').classList.add('hide'); document.body.classList.remove('locked'); $('.wrap').inert=false; ['#suPass','#suPass2','#siPass','#rsPass','#rsPass2'].forEach(i=>{ $(i).value=''; $(i).type='password'; }); $('#rsCode').value=''; }
+function meter(pw,sel){
   let s=0; if(pw.length>=8) s++; if(pw.length>=12) s++; if(/\p{Ll}/u.test(pw)&&/\p{Lu}/u.test(pw)) s++; if(/\p{N}/u.test(pw)) s++; if(/[^\p{L}\p{N}\s]/u.test(pw)) s++;
-  const m=$('#pwMeter i'); m.style.width=(pw?Math.max(12,s*20):0)+'%'; m.style.background=s<=2?'var(--red)':s===3?'var(--gold)':'var(--ok)';
+  const m=$(sel||'#pwMeter i'); m.style.width=(pw?Math.max(12,s*20):0)+'%'; m.style.background=s<=2?'var(--red)':s===3?'var(--gold)':'var(--ok)';
 }
 function updateRules(){
   const pw=$('#suPass').value, pw2=$('#suPass2').value;
@@ -193,7 +197,8 @@ $('#formUp').addEventListener('submit',async e=>{
       progress:first?sanitizeProgress(P):sanitizeProgress(null),            // the first account keeps the progress already made on this browser
       settings:first?sanitizeSettings(S):defaultSettings()};
     if(first){ localStorage.removeItem('civ_progress'); localStorage.removeItem('civ_settings'); }
-    DB.users.push(user); persist(); clearFails(); $('#suPass').value=''; setUser(user,true);
+    const code=genCode(); user.rec=await makeRec(code);                      // recovery code: only its hash is stored
+    DB.users.push(user); persist(); clearFails(); ['#suPass','#suPass2'].forEach(i=>{ $(i).value=''; }); showRec(user,code,'new');
   }catch(err){ console.error(err); setErr('#suErr','Could not create the account. Please try again.'); }
   finally{ btn.disabled=false; updateRules(); }
 });
@@ -212,6 +217,96 @@ $('#formIn').addEventListener('submit',async e=>{
   finally{ btn.disabled=false; }
 });
 $('#signOutBtn').onclick=signOut;
+
+/* ---------- recovery code + password reset (progress is never touched) ---------- */
+const REC_ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', REC_RX=/^[A-HJ-NP-Z2-9]{16}$/;       // 32 symbols, no I O 0 1: 80 bits of randomness
+function genCode(){ const b=crypto.getRandomValues(new Uint8Array(16)); let s=''; for(let i=0;i<16;i++) s+=REC_ALPHA[b[i]&31]; return s.replace(/(.{4})(?=.)/g,'$1-'); }
+const normCode=v=>String(v==null?'':v).toUpperCase().replace(/[^A-Z0-9]/g,'');
+async function makeRec(code){ const salt=crypto.getRandomValues(new Uint8Array(16)), h=await derive(normCode(code),salt,ITER); return {iter:ITER,salt:b64(salt),hash:b64(h),created:Date.now()}; }
+let recCtx=null;
+function showRec(user,code,mode){
+  recCtx={user,code,mode};
+  ['#formUp','#formIn','#formReset'].forEach(i=>$(i).classList.add('hide')); $('.authTabs').classList.add('hide'); $('#recPanel').classList.remove('hide');
+  $('#authTitle').textContent=mode==='reset'?'Password changed':mode==='settings'?'Your new recovery code':'Save your recovery code';
+  $('#authSub').textContent=mode==='reset'?'Your progress is untouched. The old recovery code no longer works, so save this new one.':'This code is the only way to reset your password if you forget it. It is shown just once.';
+  $('#recCode').textContent=code; $('#recSaved').checked=false; $('#recGo').disabled=true; $('#recGo').textContent=mode==='settings'?'Done':'Continue'; $('#recNote').textContent='';
+  setTimeout(()=>{ const f=$('#bRecCopy'); f&&f.focus(); },50);
+}
+function endRec(){
+  const c=recCtx; recCtx=null; $('#recCode').textContent=''; if(!c) return;
+  if(c.mode==='settings'){ closeModal(); recStatus(); } else setUser(c.user,true);
+}
+$('#recSaved').addEventListener('change',()=>{ $('#recGo').disabled=!$('#recSaved').checked; });
+$('#recGo').onclick=endRec;
+$('#bRecCopy').onclick=async()=>{
+  if(!recCtx) return;
+  try{ await navigator.clipboard.writeText(recCtx.code); $('#recNote').textContent='Copied to the clipboard.'; }
+  catch(e){ $('#recNote').textContent='Could not copy. Select the code and copy it by hand.'; }
+};
+$('#bRecSave').onclick=()=>{
+  if(!recCtx) return;
+  const txt=['Civics Coach recovery code','','Account: '+recCtx.user.email,'Code: '+recCtx.code,'Created: '+new Date().toLocaleString(),'','Keep this file private. Anyone with this code and your email can reset your password.',''].join('\r\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'})); a.download='civics-coach-recovery-code.txt';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  $('#recNote').textContent='Saved. Keep the file somewhere private.';
+};
+
+function updateReset(){
+  const pw=$('#rsPass').value, pw2=$('#rsPass2').value;
+  const r={len:pw.length>=8&&pw.length<=128,low:/\p{Ll}/u.test(pw),up:/\p{Lu}/u.test(pw),sp:/[^\p{L}\p{N}\s]/u.test(pw),match:pw.length>0&&pw===pw2};
+  document.querySelectorAll('#rsRules li').forEach(li=>{ const ok=!!r[li.dataset.r]; li.classList.toggle('ok',ok); li.classList.toggle('bad',li.dataset.r==='match'&&pw2.length>0&&!ok); });
+  meter(pw,'#rsMeter i');
+  const err=$('#rsErr');
+  if(pw2.length>0&&pw!==pw2) setErr('#rsErr','Passwords do not match.'); else if(err.textContent==='Passwords do not match.') setErr('#rsErr','');
+  $('#formReset button[type=submit]').disabled=!Object.values(r).every(Boolean);
+}
+['#rsPass','#rsPass2'].forEach(i=>$(i).addEventListener('input',updateReset));
+$('#rsCode').addEventListener('input',e=>{ const v=normCode(e.target.value).slice(0,16); e.target.value=v.replace(/(.{4})(?=.)/g,'$1-'); });
+$('#bForgot').onclick=()=>tab('reset');
+$('#bBackIn').onclick=()=>tab('in');
+$('#formReset').addEventListener('submit',async e=>{
+  e.preventDefault(); setErr('#rsErr','');
+  if(!cryptoOk()) return setErr('#rsErr','Secure features are unavailable. Open the app at http://localhost:3000 or an https:// address.');
+  const ls=lockState(); if(ls.until>Date.now()) return setErr('#rsErr','Too many attempts. Try again in '+Math.ceil((ls.until-Date.now())/1000)+' seconds.');
+  const email=cleanEmail($('#rsEmail').value), code=normCode($('#rsCode').value), pw=$('#rsPass').value;
+  if(!email) return setErr('#rsErr','Enter the email of your account.');
+  if(!REC_RX.test(code)) return setErr('#rsErr','Enter your 16-character recovery code.');
+  if(pw!==$('#rsPass2').value) return setErr('#rsErr','Passwords do not match.');
+  const pp=pwProblem(pw); if(pp) return setErr('#rsErr',pp);
+  const u=DB.users.find(x=>x.email===email), hasRec=!!(u&&u.rec), btn=$('#formReset button[type=submit]'); btn.disabled=true;
+  try{
+    const salt=hasRec?unb64(u.rec.salt):crypto.getRandomValues(new Uint8Array(16)), iter=hasRec?u.rec.iter:ITER;
+    const h=await derive(code,salt,iter);                                        // same work whether or not the account exists
+    if(hasRec&&safeEq(h,unb64(u.rec.hash))){
+      const ns=crypto.getRandomValues(new Uint8Array(16)), nh=await derive(pw,ns,ITER), nc=genCode();
+      u.pass={alg:'PBKDF2-SHA256',iter:ITER,salt:b64(ns),hash:b64(nh)};          // only the password and the recovery code change
+      u.rec=await makeRec(nc); u.updatedAt=Date.now();                           // progress and settings are not touched
+      persist(); clearFails(); ['#rsPass','#rsPass2'].forEach(i=>{ $(i).value=''; }); $('#rsCode').value=''; showRec(u,nc,'reset');
+    } else { addFail(); setErr('#rsErr','Email or recovery code is incorrect.'); }
+  }catch(err){ console.error(err); setErr('#rsErr','Could not reset the password. Please try again.'); }
+  finally{ btn.disabled=false; updateReset(); }
+});
+
+/* Settings > Password & recovery: make a new recovery code (needs the current password) */
+function recStatus(){
+  const el=$('#recState'); if(!el) return;
+  el.textContent=(me&&me.rec)?('A recovery code was created on '+new Date(me.rec.created||me.createdAt).toLocaleDateString()+'. Only its hash is stored.'):'No recovery code yet. Create one so you can reset your password if you forget it.';
+}
+$('#bNewRec').onclick=async()=>{
+  const msg=$('#recSetMsg'); msg.textContent=''; msg.style.color='';
+  if(!me) return;
+  if(!cryptoOk()){ msg.textContent='Secure features are unavailable here.'; return; }
+  const ls=lockState(); if(ls.until>Date.now()){ msg.textContent='Too many attempts. Try again in '+Math.ceil((ls.until-Date.now())/1000)+' seconds.'; return; }
+  const pw=$('#recCurPass').value; if(!pw){ msg.textContent='Enter your current password first.'; return; }
+  const btn=$('#bNewRec'); btn.disabled=true;
+  try{
+    const h=await derive(pw.slice(0,128),unb64(me.pass.salt),me.pass.iter);
+    if(!safeEq(h,unb64(me.pass.hash))){ addFail(); msg.textContent='That password is not correct.'; return; }
+    const nc=genCode(); me.rec=await makeRec(nc); me.updatedAt=Date.now(); persist(); clearFails();
+    $('#recCurPass').value=''; openModal('in'); showRec(me,nc,'settings');
+  }catch(err){ console.error(err); msg.textContent='Could not create the code. Please try again.'; }
+  finally{ btn.disabled=false; }
+};
 
 /* ---------- users.json file link (Chrome / Edge) + export / import ---------- */
 const JSON_TYPES=[{description:'JSON file',accept:{'application/json':['.json']}}];

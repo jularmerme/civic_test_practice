@@ -611,3 +611,22 @@ button.pri,#bHome{--bc:var(--g-blue);--bd:var(--g-blue-d);--bt:#fff}
 @media (prefers-reduced-motion:reduce){
   .celOverlay,.celCard,.celBadge{animation:none!important}
 }
+
+/* =====================================================================
+   Password reset + recovery code
+   ===================================================================== */
+.linkBtn{display:block;margin:12px auto 0;padding:8px 12px;border:0;background:none;box-shadow:none;min-height:0;font:inherit;font-weight:700;font-size:14.5px;
+  color:color-mix(in srgb,var(--blue) 72%,var(--ink));text-decoration:underline;text-underline-offset:3px;cursor:pointer;border-radius:10px}
+.linkBtn:hover{background:color-mix(in srgb,var(--blue) 12%,transparent);transform:none;box-shadow:none}
+.codeInput{font:700 20px/1.2 ui-monospace,Consolas,"Courier New",monospace;letter-spacing:.12em;text-align:center;text-transform:uppercase}
+.codeInput::placeholder{font-weight:500;letter-spacing:.06em;font-size:16px;opacity:.55}
+.recBox{margin:6px 0 14px;padding:18px 14px;border-radius:20px;text-align:center;background:var(--surface);
+  border:1px solid color-mix(in srgb,var(--g-yellow,#ffc933) 70%,transparent);box-shadow:0 0 18px color-mix(in srgb,var(--g-yellow,#ffc933) 40%,transparent)}
+.recLabel{display:block;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin-bottom:8px}
+.recCode{font:700 clamp(19px,5.6vw,26px)/1.2 ui-monospace,Consolas,"Courier New",monospace;letter-spacing:.08em;color:var(--ink);user-select:all;-webkit-user-select:all;word-break:break-all}
+.recBtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:8px;padding-bottom:6px}
+.recBtns .ghost{min-height:46px;flex:1 1 140px}
+#bRecCopy,#bNewRec{--bc:var(--g-blue);--bd:var(--g-blue-d)}
+#bRecSave{--bc:var(--g-green);--bd:var(--g-green-d)}
+#bNewRec{margin-top:12px}
+#recSetMsg{margin-top:8px}
