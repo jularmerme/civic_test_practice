@@ -30,6 +30,7 @@ Custom port: `set PORT=8080 && npm start`. No `npm install` is needed. Use `http
 - **Plan days are clickable:** click any day to Listen or Drill it without changing the current day, so missed days are easy to catch up.
 - **Spaced repetition:** a question is *mastered* after 3 correct answers in a row. A wrong answer resets the streak. Reviews return after 1, 3, 7 and 14 days.
 - **Smart answer checking:** accepts spoken or typed numbers either way ("27" or "twenty seven"), sound-alike names, last names for officials, and the speech engine's alternative guesses. Strictness is adjustable in Settings.
+- **"Name three..." questions** (for example Q126, three national holidays): the microphone keeps listening while you list your answers, shows how many it has heard ("Heard 2 of 3"), and waits up to 8 seconds of silence before it grades. Tap the mic when you are done. Common ways of saying an answer count too ("Christmas", "Thanksgiving", "Fourth of July", "MLK Day"), and every accepted answer is shown on the result card.
 - **Resume after a refresh**, progress bar that turns green or red per question, light and dark themes, and a layout that adapts to phones. Buttons have glowing colored borders and a 3D press effect (green = listen / go, red = drill / stop, yellow = repeat / retry, blue = navigate).
 - **Accounts** (local, no server): name, email and password, with a personal greeting and progress kept per user.
 - **Installable app (PWA)** that works offline.

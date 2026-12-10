@@ -123,11 +123,29 @@ function tokHit(c,T,joined){
   return T.some(x=>{ if(/\d/.test(x)||x.length<4) return false;
     return lev(x,c)<=tol || (pc.length>=3 && phon(x)===pc); });
 }
-function variants(a, dyn){
+/* Extra phrasings people really say for an official answer. They count toward the SAME answer, never as an additional one. */
+const aliasKey = s => String(s).toLowerCase().replace(/\[[^\]]*\]/g,'').replace(/[^a-z]/g,'');
+const ALIASES = {
+  126: {
+    "New Year's Day": ["New Year", "New Years", "New Year's"],
+    "Martin Luther King, Jr. Day": ["MLK Day", "MLK", "Martin Luther King Day", "Martin Luther King", "King Day"],
+    "Presidents Day (Washington's Birthday)": ["President's Day", "Washington's Birthday"],
+    "Memorial Day": ["Memorial"],
+    "Independence Day": ["Independence", "Fourth of July", "4th of July", "July 4th", "July 4", "July Fourth"],
+    "Labor Day": ["Labor", "Labour Day"],
+    "Columbus Day": ["Columbus", "Indigenous Peoples Day"],
+    "Veterans Day": ["Veterans", "Veteran's Day"],
+    "Thanksgiving Day": ["Thanksgiving"],
+    "Christmas Day": ["Christmas"]
+  },
+  48: { "Secretary of War (Defense)": ["Secretary of Defense", "Defense Secretary"] }
+};
+function variants(a, dyn, qid){
   const base = a.replace(/\[[^\]]*\]/g,'');
   const v = new Set([base.replace(/\([^)]*\)/g,' '), base.replace(/[()]/g,' ')]);
   const m = base.match(/^(.*?)\s*\((\d+)\)(.*)$/); if (m) v.add(m[2]+' '+m[3]);
   if (dyn){ const t=a.trim().split(/\s+/); v.add(t[t.length-1]); }   // last name is enough
+  if (qid && ALIASES[qid]){ const k=aliasKey(a); for (const name of Object.keys(ALIASES[qid])) if (aliasKey(name)===k) ALIASES[qid][name].forEach(x=>v.add(x)); }
   return [...v].map(x=>x.trim()).filter(Boolean);
 }
 function matches(T,joined,variant,thr){
@@ -139,21 +157,24 @@ function matches(T,joined,variant,thr){
   if(c.length===2) return hit===2 || (thr<=0.5 && hit===1);
   return hit/c.length>=thr;
 }
-function grade(q, transcript){
-  if(!transcript) return false;
-  const thr=THR[S.strict]||0.6, ans=answersOf(q), dyn=!!DYN[q.id], need=NEED[q.id]||1;
+/* How many DIFFERENT official answers the transcript contains (best of: each recognition guess, then all guesses together). */
+function countHits(q, transcript){
+  if(!transcript) return 0;
+  const thr=THR[S.strict]||0.6, ans=answersOf(q), dyn=!!DYN[q.id];
   const alts=transcript.split('|').map(x=>x.trim()).filter(Boolean);
-  for(const t of [...alts, alts.join(' ')]){                       // each recognition guess, then all together
+  let best=0;
+  for(const t of [...alts, alts.join(' ')]){
     const T=norm(t), joined=T.join(''); let n=0;
-    for(const a of ans) if(variants(a,dyn).some(v=>matches(T,joined,v,thr))) n++;
-    if(n>=need) return true;
+    for(const a of ans) if(variants(a,dyn,q.id).some(v=>matches(T,joined,v,thr))) n++;
+    if(n>best) best=n;
   }
-  return false;
+  return best;
 }
+function grade(q, transcript){ return countHits(q,transcript) >= (NEED[q.id]||1); }
 function spoken(q){
   const ans = answersOf(q).map(clean);
   if (DYN[q.id]) return 'Your answer is: ' + ans.join(', or ');
-  if (NEED[q.id]) return `Any ${NEED[q.id]} of these: ` + ans.slice(0,6).join('; ') + '.';
+  if (NEED[q.id]) return `Any ${NEED[q.id]} of these: ` + ans.slice(0,12).join('; ') + (ans.length>12 ? '; and more are shown on the screen.' : '.');
   if (ans.length>5) return 'For example: ' + ans.slice(0,3).join('; ') + '.';
   return ans.join('; or ') + '.';
 }
@@ -204,42 +225,81 @@ async function ensureMic(){
 }
 
 /* Answer phase: mic button + typed fallback + Repeat + "I don't know". Resolves {text} or {repeat:true}. */
+/* "Name three ..." questions: keep every phrase the person says, not just the first one. */
+function collectMulti(results, all){
+  const fin=[]; let interim='';
+  for(let i=0;i<results.length;i++){
+    const r=results[i], alts=Array.from(r,a=>String(a.transcript||'').trim()).filter(Boolean);
+    if(!alts.length) continue;
+    if(r.isFinal) fin.push(alts); else interim=alts[0];
+  }
+  return {segs:all.concat(fin), interim};
+}
+function multiText(segs, interim){ const p=segs.map(s=>s.join(' | ')); if(interim) p.push(interim); return p.join(' | '); }
+function multiShown(segs, interim){ const p=segs.map(s=>s[0]); if(interim) p.push(interim); return p.join(', '); }
+
 function getAnswer(){
   return new Promise((res,rej)=>{
     const id=ctl.id; let rec=null, finished=false;
     const box=$('#answerBox'), micBtn=$('#bMic'), msg=$('#micMsg');
+    const q0=window.curQ, need=(q0&&NEED[q0.id])||0, multi=need>1;      // "name three ...": needs several spoken answers
+    let all=[], segs=[], interimTxt='', silT=null, capT=null, restarts=0, fatal=false; const t0=Date.now();
+    const openMsg=multi?`Mic is open. Give ${need} answers. Take your time, I keep listening.`:'Mic is open. Speak your answer now.';
     const stopRec=()=>{ const r=rec; rec=null; try{r&&r.abort()}catch(e){} micBtn.textContent='🎤 Tap to speak'; };
-    const done=v=>{ if(finished) return; finished=true; stopRec(); box.classList.add('hide'); ctl.abort=null; id===ctl.id?res(v):rej('stop'); };
+    const clearT=()=>{ clearTimeout(silT); clearTimeout(capT); };
+    const done=v=>{ if(finished) return; finished=true; clearT(); stopRec(); box.classList.add('hide'); ctl.abort=null; id===ctl.id?res(v):rej('stop'); };
     ctl.abort=()=>done({nav:true});
+    const hitsNow=()=>countHits(q0,multiText(segs,interimTxt));
+    const submitMulti=()=>done({text:multiText(segs,interimTxt),shown:multiShown(segs,interimTxt)});
+    // when the person stops talking: submit soon if enough answers were heard, otherwise wait a long time before giving up
+    const armSilence=()=>{ clearTimeout(silT); const enough=hitsNow()>=need; silT=setTimeout(()=>{ if(!finished) submitMulti(); }, enough?2800:8000); };
     const start=()=>{
       const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
       if(!SR){ msg.textContent=micHelp('unsupported'); return; }
       stopRec();
-      const r=new SR(); rec=r; r.lang='en-US'; r.interimResults=true; r.maxAlternatives=5; r.continuous=false;
+      const r=new SR(); rec=r; r.lang='en-US'; r.interimResults=true; r.maxAlternatives=5; r.continuous=multi;
       let gotResult=false;
-      r.onstart=()=>{ if(r!==rec) return; micBtn.textContent='🔴 Listening… (tap to stop)'; msg.textContent='Mic opening…'; };
-      r.onaudiostart=()=>{ if(r===rec) msg.textContent='Mic is open. Speak your answer now.'; };
-      r.onsoundstart=()=>{ if(r===rec) msg.textContent='Sound detected…'; };
-      r.onspeechstart=()=>{ if(r===rec) msg.textContent='Hearing you…'; };
-      r.onresult=e=>{ if(r!==rec) return; gotResult=true; const last=e.results[e.results.length-1];
+      r.onstart=()=>{ if(r!==rec) return; micBtn.textContent=multi?'🔴 Listening… (tap when you are done)':'🔴 Listening… (tap to stop)'; if(!segs.length) msg.textContent='Mic opening…'; };
+      r.onaudiostart=()=>{ if(r===rec&&!segs.length) msg.textContent=openMsg; };
+      r.onsoundstart=()=>{ if(r===rec&&!segs.length) msg.textContent='Sound detected…'; };
+      r.onspeechstart=()=>{ if(r===rec&&!segs.length) msg.textContent='Hearing you…'; };
+      r.onresult=e=>{ if(r!==rec) return; gotResult=true;
+        if(multi){                                                  // keep EVERY phrase, and report progress
+          const c=collectMulti(e.results,all); segs=c.segs; interimTxt=c.interim;
+          $('#heard').textContent='“'+multiShown(segs,interimTxt)+'”';
+          const h=Math.min(hitsNow(),need);
+          msg.textContent=h>=need?`Heard ${h} of ${need}. Tap the mic when you are done.`:`Heard ${h} of ${need}. Keep going, I am still listening.`;
+          armSilence(); return;
+        }
+        const last=e.results[e.results.length-1];
         $('#heard').textContent='“'+[...e.results].map(x=>x[0].transcript).join(' ')+'”';
         if(last.isFinal) done({text:[...last].map(a=>a.transcript).join(' | ')}); };
       r.onerror=e=>{ if(r!==rec) return;
-        if(e.error==='no-speech') msg.textContent="I didn't hear anything. Tap the mic and try again, or type your answer.";
-        else if(e.error!=='aborted'){ micError=e.error; msg.textContent=micHelp(e.error); } };
-      r.onend=()=>{ if(r===rec && !finished){ rec=null; micBtn.textContent='🎤 Tap to speak';
-        if(!gotResult && !/Microphone|network|blocked|didn't/i.test(msg.textContent)) msg.textContent='The mic closed without hearing speech. Tap 🎤 and try again, or check that Windows is using the right microphone (Settings > Sound > Input).'; } };
+        if(e.error==='no-speech') msg.textContent=(multi&&!segs.length&&restarts<3)?'Still listening. Give your answers when you are ready.':"I didn't hear anything. Tap the mic and try again, or type your answer.";
+        else if(e.error!=='aborted'){ micError=e.error; fatal=true; msg.textContent=micHelp(e.error); } };
+      r.onend=()=>{
+        if(r!==rec||finished) return;
+        rec=null;
+        if(multi&&!fatal){                                          // the browser closed it by itself: keep what was heard and keep listening
+          if(interimTxt){ all=segs.concat([[interimTxt]]); segs=all.slice(); interimTxt=''; } else all=segs.slice();
+          if(restarts<8&&Date.now()-t0<70000){ restarts++; start(); return; }
+          micBtn.textContent='🎤 Tap to speak';
+          if(segs.length){ submitMulti(); return; }
+        } else micBtn.textContent='🎤 Tap to speak';
+        if(!gotResult && !/Microphone|network|blocked|didn't/i.test(msg.textContent)) msg.textContent='The mic closed without hearing speech. Tap 🎤 and try again, or check that Windows is using the right microphone (Settings > Sound > Input).'; };
       try{ r.start(); }catch(err){ msg.textContent='Could not start the microphone: '+err.message; }
     };
     setAnswerLock(false); msg.textContent=''; $('#heard').textContent='';
-    micBtn.onclick=async()=>{ if(rec) return stopRec(); if(!micOk) await ensureMic(); if(micOk) start(); else msg.textContent=micHelp(micError||'unsupported'); };
+    micBtn.onclick=async()=>{ if(rec){ if(multi&&(segs.length||interimTxt)) return submitMulti(); return stopRec(); } if(!micOk) await ensureMic(); if(micOk) start(); else msg.textContent=micHelp(micError||'unsupported'); };
     const typed=$('#typed'), form=$('#typeRow'); typed.value='';
-    typed.oninput=()=>{ if(rec) stopRec(); if(msg.textContent) msg.textContent=''; };          // typing takes over from the mic
+    typed.placeholder=multi?`…or type ${need} answers, separated by commas`:'…or type your answer here';
+    typed.oninput=()=>{ clearT(); if(rec) stopRec(); if(msg.textContent) msg.textContent=''; };          // typing takes over from the mic
     form.onsubmit=e=>{ e.preventDefault();
       const v=typed.value.replace(/[\u0000-\u001F\u007F<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,200);      // sanitize before use
       if(!v){ msg.textContent='Type your answer first, or tap the mic to say it.'; typed.focus(); return; }
       $('#heard').textContent='“'+v+'”'; done({text:v}); };
     $('#bSkip').onclick=()=>done({text:''});
+    if(multi) capT=setTimeout(()=>{ if(!finished&&(segs.length||interimTxt)) submitMulti(); },75000);       // hard stop so a session never hangs
     if(micOk) start(); else msg.textContent=micHelp(micError||'unsupported');
   });
 }
@@ -375,10 +435,10 @@ async function runDrill(ids,title,markDay){
         if(i>=last){ goHome(); return; }
         i++; continue;
       }
-      const heard=a.text?a.text.split('|')[0].trim():''; const cur={ok:grade(q,a.text)};
+      const heard=a.shown||(a.text?a.text.split('|')[0].trim():''); const cur={ok:grade(q,a.text)};
       const showFb=()=>ui(cur.ok?'✅':'❌',cur.ok?'Correct!':'Not quite',q.q,heard?`You said: “${heard}”`:'(no answer)',cnt);
       showFb(); $('#bFlip').classList.remove('hide'); $('#bFlip').onclick=()=>{cur.ok=!cur.ok; showFb();};
-      const t=await afterAnswer(q,cur,cur.ok?2500:3500);
+      const t=await afterAnswer(q,cur,NEED[q.id]?(cur.ok?4000:7000):(cur.ok?2500:3500));      // more time to read a longer list of answers
       $('#bFlip').classList.add('hide');
       if(t==='repeat'){ window.stepRes[i]=prevRes; continue; }      // ask the same question again; this attempt is discarded
       commit(q.id,cur.ok); results[i]={q,ok:cur.ok,heard:heard||'(no answer)'}; window.stepRes[i]=cur.ok;
@@ -407,7 +467,7 @@ async function runMock(){
       sessSave({kind:'mock',ids,i,results:slim(results)});
       const q=byId[ids[i]]; let a; do{ a=await askQuestion(q,`Question ${i+1}`,`Question ${i+1}. `); }while(a.nav);
       const good=grade(q,a.text); good?ok++:bad++; window.stepRes[i]=good;
-      results.push({q,ok:good,heard:a.text?a.text.split('|')[0].trim():'(no answer)'});
+      results.push({q,ok:good,heard:a.shown||(a.text?a.text.split('|')[0].trim():'(no answer)')});
       ui('…','Thank you.','','',`Question ${i+1}`); await speak('Thank you.'); await wait(500);
       if(ok>=need||bad>=maxWrong) break;
     }
@@ -423,7 +483,7 @@ function showResults(results, mock, need){
   const render=()=>{ sessSave({kind:'results',results:slim(results),mock:!!mock,need:need||0,quick:!!window.quickSet}); const n=results.filter(r=>r.ok).length;
     el.innerHTML = `<h3>${mock? (n>=need?'PASS ✅':'Not yet ❌')+` - ${n} correct (need ${need})` : `Result: ${n} / ${results.length} correct`}</h3>
     <table><tr><th>#</th><th>Question</th><th>You said</th><th>Answer</th><th></th></tr>`+
-    results.map((r,i)=>`<tr><td>${r.q.id}</td><td>${r.q.q}</td><td>${esc(r.heard||'-')}</td><td>${clean(answersOf(r.q).slice(0,3).join(' / '))}</td>
+    results.map((r,i)=>`<tr><td>${r.q.id}</td><td>${r.q.q}</td><td>${esc(r.heard||'-')}</td><td>${clean(answersOf(r.q).slice(0,NEED[r.q.id]?12:3).join(' / '))}</td>
     <td><button data-i="${i}">${r.ok?'✓':'✗'}</button></td></tr>`).join('')+`</table>
     <p class="mut">Tap ✓/✗ if the app graded you wrongly (it fixes your progress too).</p><button class="pri" id="bHome">Back</button>`;
     el.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{ const r=results[b.dataset.i]; const p=prog(r.q.id);
@@ -578,9 +638,10 @@ $('#bTestMic').onclick=micTest;
         const q=window.curQ, ok=icon==='✅';
         const said=(heard||'').replace(/^You said: [“"]?/,'').replace(/[”"]$/,'');
         const T=norm(said), joined=T.join(''), thr=THR[S.strict]||0.6, dyn=!!DYN[q.id];
-        const list=answersOf(q).slice(0,8).map(a=>({t:clean(a),hit:said&&variants(a,dyn).some(v=>matches(T,joined,v,thr))}));
+        const list=answersOf(q).map(a=>({t:clean(a),hit:said&&variants(a,dyn,q.id).some(v=>matches(T,joined,v,thr))}));      // every accepted answer, not just the first 8
         res.className='result on'+(ok?'':' no');
-        res.innerHTML=`<b>${ok?'✓ Correct':'✗ Not quite'}</b><div class="chips">${list.map(x=>`<span class="${x.hit?'hit':''}">${x.t}</span>`).join('')}</div>`;
+        const needN=NEED[q.id]||0, got=needN>1?Math.min(countHits(q,said),needN):0;
+        res.innerHTML=`<b>${ok?'✓ Correct':'✗ Not quite'}</b>${(needN>1&&!ok)?`<div class="mut" style="margin-bottom:8px">I heard ${got} of the ${needN} answers needed.</div>`:''}<div class="chips">${list.map(x=>`<span class="${x.hit?'hit':''}">${x.t}</span>`).join('')}</div>`;
       } else res.className='result';
     }catch(e){ console.error(e); }
   };

@@ -3,7 +3,7 @@
    Only the consent record itself is written before acceptance. */
 (function(){
 'use strict';
-var POLICY=1, KEY='civ_consent', SV='20261209q';
+var POLICY=1, KEY='civ_consent', SV='20261209r';
 var CONTACT_EMAIL='';                                   // optional: put a public contact email here to show it in the notice
 var UPDATED='December 9, 2026';
 var booted=false;
