@@ -1,0 +1,37 @@
+{
+  "name": "Civics Coach - USCIS Audio Study",
+  "short_name": "Civics Coach",
+  "description": "Audio-based study tool for the 2025 USCIS naturalization civics test (128 questions, 30-day plan).",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d1f5c",
+  "theme_color": "#0d1f5c",
+  "lang": "en-US",
+  "dir": "ltr",
+  "categories": [
+    "education"
+  ],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

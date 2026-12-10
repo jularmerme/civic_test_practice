@@ -36,15 +36,15 @@ const prog = id => P.q[id] || (P.q[id] = {box:-1,last:0,ok:0,bad:0});
 const isWeak = id => { const p=P.q[id]; return p && (p.box<=0 && p.bad>0 || p.bad>p.ok); };
 const isDue = id => { const p=P.q[id]; return p && p.box>=0 && Date.now() >= p.last + INTERVAL[Math.min(p.box,4)]*DAY; };
 
-function todaysNew(){
-  const d = PLAN[dayIndex()-1], p = pool();
+function todaysNew(day){
+  const dd = day||dayIndex(), d = PLAN[dd-1], p = pool();
   let ids = [];
   if (d.new.length) ids = d.new;
   else if (d.type==='review') ids = Q.filter(q=>d.cats.includes(q.cat)).map(q=>q.id);
   else if (d.type==='weak') ids = p.filter(isWeak);
   else ids = p.filter(isWeak);
   ids = ids.filter(id=>p.includes(id));
-  if (d.type==='weak' && dayIndex()===28) ids = [...new Set([...ids, ...Q.filter(q=>q.star).map(q=>q.id)])];
+  if (d.type==='weak' && dd===26) ids = [...new Set([...ids, ...Q.filter(q=>q.star).map(q=>q.id)])];
   if (!ids.length) ids = shuffle(p).slice(0,8);
   return ids;
 }
@@ -180,10 +180,10 @@ function waitNext(){ return new Promise((res,rej)=>{ const id=ctl.id; ctl.skip=(
 function stopAll(){ ctl.id++; sessClear(); paused=false; try{synth.resume()}catch(e){} try{synth.cancel()}catch(e){} resumers.splice(0).forEach(f=>f()); setListenUI(false); try{ctl.abort&&ctl.abort()}catch(e){} ctl.abort=null; ctl.skip=null; }
 
 function micHelp(code){
-  if(code==='unsupported') return 'This browser has no speech recognition. Open the app in Chrome or Edge.';
-  if(['not-allowed','NotAllowedError','service-not-allowed','PermissionDeniedError'].includes(code)) return 'Microphone is blocked. Click the lock icon in the address bar, allow Microphone, reload the page, then tap the mic.';
-  if(code==='network') return 'Speech recognition needs an internet connection (the browser sends audio to its speech service). Check your connection, then tap the mic.';
-  if(['audio-capture','NotFoundError'].includes(code)) return 'No microphone found. Plug one in or choose it in Windows sound settings, then tap the mic.';
+  if(code==='unsupported') return 'This browser has no speech recognition. Open the app in Chrome or Edge, or type your answer below.';
+  if(['not-allowed','NotAllowedError','service-not-allowed','PermissionDeniedError'].includes(code)) return 'Microphone is blocked. Click the lock icon in the address bar, allow Microphone, reload the page, then tap the mic. You can also type your answer below.';
+  if(code==='network') return 'Speech recognition needs an internet connection (the browser sends audio to its speech service). Check your connection, then tap the mic, or type your answer below.';
+  if(['audio-capture','NotFoundError'].includes(code)) return 'No microphone found. Plug one in or choose it in Windows sound settings, then tap the mic. You can also type your answer below.';
   return 'Microphone problem ('+code+'). Tap the mic to try again.';
 }
 async function ensureMic(){
@@ -199,7 +199,7 @@ function getAnswer(){
     const box=$('#answerBox'), micBtn=$('#bMic'), msg=$('#micMsg');
     const stopRec=()=>{ const r=rec; rec=null; try{r&&r.abort()}catch(e){} micBtn.textContent='🎤 Tap to speak'; };
     const done=v=>{ if(finished) return; finished=true; stopRec(); box.classList.add('hide'); ctl.abort=null; id===ctl.id?res(v):rej('stop'); };
-    ctl.abort=()=>{ finished=true; stopRec(); box.classList.add('hide'); };
+    ctl.abort=()=>done({nav:true});
     const start=()=>{
       const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
       if(!SR){ msg.textContent=micHelp('unsupported'); return; }
@@ -214,16 +214,21 @@ function getAnswer(){
         $('#heard').textContent='“'+[...e.results].map(x=>x[0].transcript).join(' ')+'”';
         if(last.isFinal) done({text:[...last].map(a=>a.transcript).join(' | ')}); };
       r.onerror=e=>{ if(r!==rec) return;
-        if(e.error==='no-speech') msg.textContent="I didn't hear anything. Tap the mic and try again.";
+        if(e.error==='no-speech') msg.textContent="I didn't hear anything. Tap the mic and try again, or type your answer.";
         else if(e.error!=='aborted'){ micError=e.error; msg.textContent=micHelp(e.error); } };
       r.onend=()=>{ if(r===rec && !finished){ rec=null; micBtn.textContent='🎤 Tap to speak';
         if(!gotResult && !/Microphone|network|blocked|didn't/i.test(msg.textContent)) msg.textContent='The mic closed without hearing speech. Tap 🎤 and try again, or check that Windows is using the right microphone (Settings > Sound > Input).'; } };
       try{ r.start(); }catch(err){ msg.textContent='Could not start the microphone: '+err.message; }
     };
-    box.classList.remove('hide'); msg.textContent=''; $('#heard').textContent='';
+    setAnswerLock(false); msg.textContent=''; $('#heard').textContent='';
     micBtn.onclick=async()=>{ if(rec) return stopRec(); if(!micOk) await ensureMic(); if(micOk) start(); else msg.textContent=micHelp(micError||'unsupported'); };
+    const typed=$('#typed'), form=$('#typeRow'); typed.value='';
+    typed.oninput=()=>{ if(rec) stopRec(); if(msg.textContent) msg.textContent=''; };          // typing takes over from the mic
+    form.onsubmit=e=>{ e.preventDefault();
+      const v=typed.value.replace(/[\u0000-\u001F\u007F<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,200);      // sanitize before use
+      if(!v){ msg.textContent='Type your answer first, or tap the mic to say it.'; typed.focus(); return; }
+      $('#heard').textContent='“'+v+'”'; done({text:v}); };
     $('#bSkip').onclick=()=>done({text:''});
-    $('#bRepeat').onclick=()=>done({repeat:true});
     if(micOk) start(); else msg.textContent=micHelp(micError||'unsupported');
   });
 }
@@ -240,24 +245,60 @@ function sessSave(o){ try{ o.ts=Date.now(); localStorage.setItem(SESS_KEY,JSON.s
 function sessClear(){ try{ localStorage.removeItem(SESS_KEY); }catch(e){} }
 function sessLoad(){ try{ const o=JSON.parse(localStorage.getItem(SESS_KEY)||'null'); if(!o||Date.now()-o.ts>12*3600e3) return null; return o; }catch(e){ return null; } }
 function takeResume(kind){ const r=window.__resume; window.__resume=null; return r&&r.kind===kind?r:null; }
-const slim=rs=>rs.map(r=>({id:r.q.id,ok:r.ok,heard:r.heard}));
-const unslim=rs=>rs.map(r=>({q:byId[r.id],ok:r.ok,heard:r.heard}));
+const slim=rs=>Array.from(rs,r=>r?{id:r.q.id,ok:r.ok,heard:r.heard}:null);
+const unslim=rs=>rs.map(r=>(r&&byId[r.id])?{q:byId[r.id],ok:r.ok,heard:r.heard}:undefined);
 
 /* ---------- sessions ---------- */
-function onRepeat(fn){ $('#bRepeat').onclick=()=>{ if(paused) togglePause(); fn(); synth.cancel(); ctl.skip&&ctl.skip(); }; }
-
+/* answer panel: visible from the start of the question, but disabled until the question has been read */
+function setAnswerLock(on){
+  const box=$('#answerBox'); if(!box) return;
+  box.classList.remove('hide'); box.classList.toggle('waiting',on); box.setAttribute('aria-disabled',String(on));
+  ['#bMic','#typed','#bSubmit','#bSkip'].forEach(id=>{ const el=$(id); if(el) el.disabled=on; });
+  if(on){ $('#micMsg').textContent='Available when the question has been read'; $('#typed').value=''; $('#bMic').textContent='🎤 Tap to speak'; }
+}
+/* ---------- question navigation: Repeat / Previous / Next work in every phase of a question ---------- */
+let navReq=null;
+function takeNav(){ const t=navReq; navReq=null; return t; }
+function navigate(type){
+  navReq=type;
+  if(paused) togglePause();                                // un-pause so the waiting code can move on
+  try{synth.cancel()}catch(e){}                            // cut the current speech
+  try{ctl.abort&&ctl.abort()}catch(e){}                    // close the answer panel / mic
+  ctl.skip&&ctl.skip();                                    // end a timed wait
+}
+function setNav(i,total){
+  const p=$('#bPrev'), n=$('#bNext'); if(!p||!n) return;
+  window.navLast=i>=total-1;
+  p.classList.remove('hide'); n.classList.remove('hide');
+  p.disabled=(i<=0);
+  n.textContent=window.navLast?'🏁 Finish':'Next question ⏭';
+}
+function hideNav(){ ['bPrev','bNext'].forEach(id=>{ const b=$('#'+id); b&&b.classList.add('hide'); }); }
+/* wait ms (hands-free) or until a button is pressed (manual). Returns the button pressed, or null for "move on by yourself" */
+async function hold(ms){
+  if(navReq) return takeNav();
+  if(S.hands) await wait(ms);
+  else { $('#status').textContent=window.navLast?'Tap Finish when you are ready':'Tap Next to continue'; await waitNext(); }
+  return takeNav();
+}
 async function askQuestion(q,cnt,prefix){ window.curQ=q;
   for(;;){
-    let rep=false; $('#answerBox').classList.add('hide'); $('#bFlip').classList.add('hide');
-    onRepeat(()=>{rep=true;});
+    navReq=null; $('#bFlip').classList.add('hide'); setAnswerLock(true);
+    { const r=$('#res'); if(r){ r.className='result'; r.innerHTML=''; } const hd=$('#heard'); if(hd){ hd.textContent=''; hd.classList.remove('on'); } }
     ui('🔊','Listen to the question',q.q,'',cnt);
-    await speak(prefix+q.q);                 // question is spoken ONCE; use Repeat to hear it again
-    if(rep) continue;
+    await speak(prefix+q.q);                 // question is spoken once; Repeat plays it again
+    let t=takeNav(); if(t==='repeat') continue; if(t) return {nav:t};
     ui('🎤','Your turn: answer out loud',q.q,'',cnt);
     const a=await getAnswer();               // mic or typed
-    if(a.repeat) continue;
+    t=takeNav(); if(t==='repeat') continue; if(t) return {nav:t};
+    if(a.nav||a.repeat) continue;
     return a;
   }
+}
+/* after an answer: read the result, then wait. Repeat plays the question again and keeps the result on screen */
+async function afterAnswer(q,cur,ms){
+  await speak(cur.ok?'Correct.':'The answer is. '+spoken(q));
+  return takeNav()||await hold(ms);          // null = move on by itself, otherwise 'repeat', 'prev' or 'next'
 }
 /* Listen mode: always show the question, and list every accepted answer while it is read */
 function showQA(q,withAnswers){
@@ -269,61 +310,91 @@ function showQA(q,withAnswers){
   res.className='result on';
   res.innerHTML=`<b>💡 ${list.length>1?'Accepted answers':'Answer'}</b>${need}<div class="chips">${list.map(x=>`<span>${x}</span>`).join('')}</div>`;
 }
+/* one question in Listen mode. Returns null (moved on by itself), 'prev' or 'next'. Repeat restarts the question + answer. */
+async function listenQ(q,cnt){
+  for(;;){
+    navReq=null;
+    ui('🔊','Question',q.q,'',cnt); showQA(q,false);
+    await speak(`Question ${q.id}. ${q.q}`); let t=takeNav(); if(t==='repeat') continue; if(t) return t;
+    await wait(1500); t=takeNav(); if(t==='repeat') continue; if(t) return t;
+    ui('💡','Answer',q.q,'',cnt); showQA(q,true); await speak('Answer: '+spoken(q)); t=takeNav(); if(t==='repeat') continue; if(t) return t;
+    if(!S.hands){ ui('⏸','Tap Next to continue',q.q,'',cnt); showQA(q,true); }
+    t=await hold(1200); if(t==='repeat') continue;
+    return t;
+  }
+}
 async function runListen(ids,title){
-  window.stepRes=[]; const R=takeResume('listen');
-  show('session'); ++ctl.id; $('#answerBox').classList.add('hide'); $('#bFlip').classList.add('hide'); setListenUI(true);
+  const R=takeResume('listen');
+  show('session'); ++ctl.id; navReq=null; window.stepMode='listen'; window.stepRes=[];
+  const start=R?R.i:0; for(let n=0;n<start;n++) window.stepRes[n]=true;
+  $('#answerBox').classList.add('hide'); $('#bFlip').classList.add('hide'); setListenUI(true);
   try{
     if(!R) await speak(`${introTitle(title)}. ${countWord(ids.length)}. I will read each question once, then the answer.`);
-    for(let i=R?R.i:0;i<ids.length;i++){
+    let i=start;
+    while(i<ids.length){
       sessSave({kind:'listen',ids,i,title,quick:!!window.quickSet});
-      const q=byId[ids[i]]; const cnt=`${i+1} / ${ids.length}  (#${q.id})`; let rep;
-      do{ rep=false; onRepeat(()=>{rep=true;});
-        ui('🔊','Question',q.q,'',cnt); showQA(q,false); await speak(`Question ${q.id}. ${q.q}`); if(rep) continue;
-        await wait(1500); if(rep) continue;
-        ui('💡','Answer',q.q,'',cnt); showQA(q,true); await speak('Answer: '+spoken(q)); if(rep) continue;
-        if(S.hands) await wait(1200); else { ui('⏸','Tap Next to continue',q.q,'',cnt); showQA(q,true); await waitNext(); }
-      }while(rep);
+      const q=byId[ids[i]]; const cnt=`${i+1} / ${ids.length}  (#${q.id})`;
+      setNav(i,ids.length);
+      const t=await listenQ(q,cnt);
+      if(t==='prev'){ i=Math.max(0,i-1); continue; }
+      if(t==='next' && i>=ids.length-1){ sessClear(); $('#bStop').click(); return; }      // Finish -> home page
+      i++;
     }
     sessClear(); await speak('Listening session complete. Now drill by speaking your answers.');
     setListenUI(false); ui('✅','Listening complete'); finish();
   }catch(e){ if(e!=='stop') console.error(e); }
 }
 async function runDrill(ids,title,markDay){
-  const R=takeResume('drill'); show('session'); ++ctl.id; const results=R?unslim(R.results):[]; window.stepRes=results.map(r=>r.ok);
+  const R=takeResume('drill'); show('session'); ++ctl.id; navReq=null;
+  const results=R?unslim(R.results):[]; window.stepMode='drill'; window.stepRes=[]; results.forEach((r,n)=>{ if(r) window.stepRes[n]=r.ok; });
+  const allDone=()=>ids.every((_,n)=>results[n]);
+  const goHome=()=>{ sessClear(); if(markDay&&allDone()){ P.done[typeof markDay==='number'?markDay:dayIndex()]=true; save(); } $('#bStop').click(); };   // Finish -> home page
   try{
     await ensureMic();
     if(!micOk){ ui('⚠️','Microphone not available',''); await speak('I cannot use the microphone. Please check the microphone settings, then tap the mic button.'); }
     if(!R) await speak(`${introTitle(title)}. ${countWord(ids.length)}. After each question, answer out loud.`);
-    for(let i=results.length;i<ids.length;i++){
+    const last=ids.length-1; let i=R?R.i:0;
+    while(i<ids.length){
       sessSave({kind:'drill',ids,i,title,markDay,results:slim(results),quick:!!window.quickSet});
-      const q=byId[ids[i]]; const cnt=`${i+1} / ${ids.length}  (#${q.id})`;
+      const q=byId[ids[i]]; const cnt=`${i+1} / ${ids.length}  (#${q.id})`; const prevRes=window.stepRes[i];
+      setNav(i,ids.length);
       const a=await askQuestion(q,cnt,`Question ${q.id}. `);
+      if(a.nav){                                              // moved before answering
+        if(a.nav==='prev'){ i=Math.max(0,i-1); continue; }
+        if(i>=last){ goHome(); return; }
+        i++; continue;
+      }
       const heard=a.text?a.text.split('|')[0].trim():''; const cur={ok:grade(q,a.text)};
       const showFb=()=>ui(cur.ok?'✅':'❌',cur.ok?'Correct!':'Not quite',q.q,heard?`You said: “${heard}”`:'(no answer)',cnt);
       showFb(); $('#bFlip').classList.remove('hide'); $('#bFlip').onclick=()=>{cur.ok=!cur.ok; showFb();};
-      onRepeat(()=>{});
-      await speak(cur.ok?'Correct.':'The answer is. '+spoken(q));
-      if(S.hands) await wait(cur.ok?2500:3500); else { $('#status').textContent='Tap Next to continue'; await waitNext(); }
+      const t=await afterAnswer(q,cur,cur.ok?2500:3500);
       $('#bFlip').classList.add('hide');
-      commit(q.id,cur.ok); results.push({q,ok:cur.ok,heard:heard||'(no answer)'});
+      if(t==='repeat'){ window.stepRes[i]=prevRes; continue; }      // ask the same question again; this attempt is discarded
+      commit(q.id,cur.ok); results[i]={q,ok:cur.ok,heard:heard||'(no answer)'}; window.stepRes[i]=cur.ok;
+      if(t==='prev'){ i=Math.max(0,i-1); continue; }
+      if(t==='next' && i>=last){ goHome(); return; }
+      i++;
     }
-    sessClear(); if(markDay){ P.done[dayIndex()]=true; save(); }
-    const n=results.filter(r=>r.ok).length;
-    await speak(`Session complete. You answered ${n} of ${results.length} correctly.`);
-    showResults(results,false); finish();
+    sessClear(); if(markDay&&allDone()){ P.done[typeof markDay==='number'?markDay:dayIndex()]=true; save(); }
+    const done=results.filter(Boolean), n=done.filter(r=>r.ok).length;
+    await speak(`Session complete. You answered ${n} of ${done.length} correctly.`);
+    showResults(done,false); finish();
   }catch(e){ if(e!=='stop') console.error(e); }
 }
 async function runMock(){
   const R=takeResume('mock');
   const need=S.s65?6:12, total=S.s65?10:20, maxWrong=total-need+1;
-  const ids=R?R.ids:shuffle(pool()).slice(0,total); show('session'); ++ctl.id; const results=R?unslim(R.results):[]; window.stepRes=results.map(r=>r.ok); let ok=results.filter(r=>r.ok).length,bad=results.length-ok;
+  const ids=R?R.ids:shuffle(pool()).slice(0,total); show('session'); ++ctl.id; navReq=null;
+  const results=R?unslim(R.results).filter(Boolean):[]; window.stepMode='mock'; window.stepRes=results.map(r=>r.ok);
+  let ok=results.filter(r=>r.ok).length,bad=results.length-ok;
+  hideNav();                                                  // a real interview has no going back
   try{
     await ensureMic();
     if(!micOk){ ui('⚠️','Microphone not available',''); await speak('I cannot use the microphone. Please check the microphone settings, then tap the mic button.'); }
     if(!R) await speak(`Good morning. This is your civics test. I will ask you up to ${total} questions. You need ${need} correct answers to pass. Please answer each question out loud. Let's begin.`);
     for(let i=results.length;i<ids.length;i++){
       sessSave({kind:'mock',ids,i,results:slim(results)});
-      const q=byId[ids[i]]; const a=await askQuestion(q,`Question ${i+1}`,`Question ${i+1}. `);
+      const q=byId[ids[i]]; let a; do{ a=await askQuestion(q,`Question ${i+1}`,`Question ${i+1}. `); }while(a.nav);
       const good=grade(q,a.text); good?ok++:bad++; window.stepRes[i]=good;
       results.push({q,ok:good,heard:a.text?a.text.split('|')[0].trim():'(no answer)'});
       ui('…','Thank you.','','',`Question ${i+1}`); await speak('Thank you.'); await wait(500);
@@ -331,16 +402,17 @@ async function runMock(){
     }
     sessClear(); const pass=ok>=need;
     await speak(pass?`Congratulations. You answered ${ok} questions correctly. You passed the civics test.`:`You answered ${ok} correctly. Unfortunately you did not reach ${need}. Let's review.`);
-    results.forEach(r=>commit(r.q.id,r.ok)); if(dayIndex()>=27){ P.done[dayIndex()]=true; save(); }
+    results.forEach(r=>commit(r.q.id,r.ok)); { const md=window.mockDay||(dayIndex()>=27?dayIndex():0); window.mockDay=0; if(md){ P.done[md]=true; save(); } }
     showResults(results,true,need); finish();
   }catch(e){ if(e!=='stop') console.error(e); }
 }
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 function showResults(results, mock, need){
   const el=$('#results'); show('results');
   const render=()=>{ sessSave({kind:'results',results:slim(results),mock:!!mock,need:need||0,quick:!!window.quickSet}); const n=results.filter(r=>r.ok).length;
     el.innerHTML = `<h3>${mock? (n>=need?'PASS ✅':'Not yet ❌')+` - ${n} correct (need ${need})` : `Result: ${n} / ${results.length} correct`}</h3>
     <table><tr><th>#</th><th>Question</th><th>You said</th><th>Answer</th><th></th></tr>`+
-    results.map((r,i)=>`<tr><td>${r.q.id}</td><td>${r.q.q}</td><td>${r.heard||'-'}</td><td>${clean(answersOf(r.q).slice(0,3).join(' / '))}</td>
+    results.map((r,i)=>`<tr><td>${r.q.id}</td><td>${r.q.q}</td><td>${esc(r.heard||'-')}</td><td>${clean(answersOf(r.q).slice(0,3).join(' / '))}</td>
     <td><button data-i="${i}">${r.ok?'✓':'✗'}</button></td></tr>`).join('')+`</table>
     <p class="mut">Tap ✓/✗ if the app graded you wrongly (it fixes your progress too).</p><button class="pri" id="bHome">Back</button>`;
     el.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{ const r=results[b.dataset.i]; const p=prog(r.q.id);
@@ -469,7 +541,7 @@ $('#bTestMic').onclick=micTest;
     _refresh();
     try{
       const d=dayIndex();
-      $('#planTbl').innerHTML=PLAN.map(x=>`<div class="d ${x.day===d?'now':''} ${x.type==='mock'?'mock':''} ${x.type==='final'?'fin':''} ${P.done[x.day]?'done':''}" title="Day ${x.day}: ${x.title}">${x.type==='final'?'🏁':x.day}</div>`).join('');
+      $('#planTbl').innerHTML=PLAN.map(x=>`<button type="button" class="d ${x.day===d?'now':''} ${x.type==='mock'?'mock':''} ${x.type==='final'?'fin':''} ${P.done[x.day]?'done':''}" title="Day ${x.day}: ${x.title}" data-day="${x.day}" aria-label="Day ${x.day}: ${x.title}">${x.type==='final'?'🏁':x.day}</button>`).join('');
       const n=streak(); $('#streak').textContent=n?`🔥 ${n}-day streak`:'🔥 Start a streak';
     }catch(e){ console.error(e); }
   };
@@ -483,8 +555,11 @@ $('#bTestMic').onclick=micTest;
       let m=/(\d+)\s*\/\s*(\d+)/.exec(count||''), cur=0, tot=0;
       if(m){cur=+m[1];tot=+m[2];} else if((m=/Question (\d+)/.exec(count||''))){cur=+m[1];tot=S.s65?10:20;}
       if((icon==='✅'||icon==='❌')&&/^(Correct|Not quite|Marked)/.test(status||'')&&cur) (window.stepRes=window.stepRes||[])[cur-1]=(icon==='✅');
-      const answered=(icon==='✅'||icon==='❌'||icon==='💡'||/Tap Next|^Thank you/.test(status||''));   // this question is finished
-      if(tot && tot<=40){ $('#steps').innerHTML=Array.from({length:tot},(_,i)=>`<i class="${(i<cur-1||(i===cur-1&&answered))?((window.stepRes||[])[i]===false?'x':'f'):i===cur-1?'c':''}"></i>`).join(''); }
+      if(icon==='💡'&&cur&&window.stepMode==='listen') (window.stepRes=window.stepRes||[])[cur-1]=true;
+      const answered=(icon==='✅'||icon==='❌'||icon==='💡'||/Tap (Next|Finish)|^Thank you/.test(status||''));   // this question is finished
+      if(tot && tot<=40){ const sr=window.stepRes||[];
+        const seg=i=>{ const r=sr[i]; if(i===cur-1) return answered?(r===false?'x':'f'):'c'; return r===undefined?'':(r===false?'x':'f'); };
+        $('#steps').innerHTML=Array.from({length:tot},(_,i)=>`<i class="${seg(i)}"></i>`).join(''); }
       else if(/complete/i.test(status||'')){ $('#steps').querySelectorAll('i').forEach(x=>x.className='f'); }   // whole session done: every segment green
       const res=$('#res');
       if((icon==='✅'||icon==='❌') && /^(Correct|Not quite|Marked)/.test(status||'') && window.curQ){
@@ -516,9 +591,15 @@ $('#bTestMic').onclick=micTest;
 /* ---------- quick practice: N random questions, listen or drill ---------- */
 (function(){
   const KEY='civ_quickids';
-  const pick=()=>{ const n=+$('#qCount').value||5, p=pool();
+  // today's plan questions (no random fallback, so the answer is stable between Listen and Drill)
+  const planIds=()=>{ const d=PLAN[dayIndex()-1], p=pool(); let ids=[];
+    if(d.new.length) ids=d.new; else if(d.type==='review') ids=Q.filter(q=>d.cats.includes(q.cat)).map(q=>q.id); else ids=p.filter(isWeak);
+    return ids.filter(id=>p.includes(id)); };
+  const pick=()=>{ const n=+$('#qCount').value||5, p=pool(), plan=new Set(planIds()), free=p.filter(i=>!plan.has(i));
     let ids=[]; try{ ids=JSON.parse(localStorage.getItem(KEY)||'[]'); }catch(e){}
-    if(!(ids.length===n && ids.every(i=>p.includes(i)))){ ids=shuffle(p).slice(0,n); localStorage.setItem(KEY,JSON.stringify(ids)); }
+    const overlap=ids.some(i=>plan.has(i));
+    const reuse=ids.length===n && ids.every(i=>p.includes(i)) && !(overlap && free.length>=n);   // keep the saved set unless it collides with today's plan
+    if(!reuse){ ids=[...shuffle(free),...shuffle(p.filter(i=>plan.has(i)))].slice(0,n); localStorage.setItem(KEY,JSON.stringify(ids)); }   // fresh questions first, plan ones only if nothing else is left
     return ids; };
   const newSet=()=>{ localStorage.removeItem(KEY); const n=pick().length; const m=$('#qSetInfo'); if(m) m.textContent=`New set ready: ${n} questions`; };
   $('#qCount').value=localStorage.getItem('civ_qcount')||'5';
@@ -544,7 +625,7 @@ function syncRestart(){
 }
 (function(){
   $('#bQuickAgain').onclick=()=>window.restartQuick();
-  $('#bRestart').onclick=()=>window.restartQuick();
+  $('#bRestart').onclick=()=>window.restartRun();
   // any other way of starting a session ends the "quick set" so Start over only shows for Quick practice
   ['bListen','bDrill','bDue','bWeak','bMock','bStar','bAll','bNum'].forEach(id=>{ const el=$('#'+id); el&&el.addEventListener('click',()=>{ window.quickSet=null; $('#bRestart').classList.add('hide'); },true); });
   // show Start over on the listen-complete screen
@@ -552,8 +633,8 @@ function syncRestart(){
   finish=function(){ _finish(); if(window.quickSet) $('#bRestart').classList.remove('hide'); };
   // show Start over on the drill results card (re-added if the card is re-rendered)
   const res=$('#results');
-  new MutationObserver(()=>{ if(window.quickSet && !res.classList.contains('hide') && !res.querySelector('.restart')){
-      const b=document.createElement('button'); b.className='btn b-gold restart'; b.textContent='↻ Start over (same questions)'; b.onclick=()=>window.restartQuick();
+  new MutationObserver(()=>{ if(window.lastRun && !res.classList.contains('hide') && !res.querySelector('.restart')){
+      const b=document.createElement('button'); b.className='btn b-gold restart'; b.textContent='↻ Start over (same questions)'; b.onclick=()=>window.restartRun();
       const home=res.querySelector('#bHome'); home ? home.parentNode.insertBefore(b,home) : res.appendChild(b); } })
     .observe(res,{childList:true,subtree:true});
   // restart button hidden whenever a new session starts
@@ -564,9 +645,8 @@ function syncRestart(){
 
 /* ---------- Listen mode: Pause / Play instead of Next ---------- */
 function setListenUI(on){
-  const p=$('#bPause'), n=$('#bNext'); if(!p||!n) return;
+  const p=$('#bPause'); if(!p) return;
   p.classList.toggle('hide',!on); p.textContent='⏸ Pause';
-  n.classList.toggle('hide', on && S.hands);   // Next only needed when hands-free is off
 }
 function togglePause(){
   const b=$('#bPause'), st=$('#status'), ses=$('#session');
@@ -591,7 +671,7 @@ document.addEventListener('keydown',e=>{ if(e.code==='Space' && !$('#bPause').cl
   const RS=sessLoad(); if(!RS) return;
   if(RS.kind==='results'){
     if(RS.quick) window.quickSet=JSON.parse(localStorage.getItem('civ_lastquick')||'null');
-    showResults(unslim(RS.results),RS.mock,RS.need); return;
+    showResults(unslim(RS.results).filter(Boolean),RS.mock,RS.need); return;
   }
   if(!['listen','drill','mock'].includes(RS.kind)||!RS.ids) return;
   const total=RS.ids.length, label={listen:'Listening',drill:'Drill',mock:'Mock interview'}[RS.kind];
@@ -636,15 +716,15 @@ document.addEventListener('keydown',e=>{ if(e.code==='Space' && !$('#bPause').cl
 /* ---------- Quick practice: switch between Listen and Drill on the SAME questions ---------- */
 (function(){
   const b=$('#bSwitch');
-  const other=()=>{ const q=window.quickSet; return q&&q.mode==='listen'?'drill':'listen'; };
-  const label=()=> other()==='drill' ? '🎤 Drill these same questions' : '🎧 Listen to these same questions';
-  const go=()=>{ const q=window.quickSet; if(q) window.launchQuick({ids:[...q.ids],mode:other()}); };
+  const other=()=>{ const r=window.lastRun; return r&&r.mode==='listen'?'drill':'listen'; };
+  const label=()=> other()==='drill' ? '🎤 Start in Drill mode' : '🎧 Listen to these same questions';
+  const go=()=>window.switchRun();
   b.onclick=go;
   const _finish=finish;
-  finish=function(){ _finish(); if(window.quickSet){ b.textContent=label(); b.classList.remove('hide'); } };
+  finish=function(){ _finish(); if(window.lastRun){ b.textContent=label(); b.classList.remove('hide'); } };
   const _show=show; show=function(w){ _show(w); if(w==='session') b.classList.add('hide'); };
   const res=$('#results');
-  new MutationObserver(()=>{ if(window.quickSet && !res.classList.contains('hide') && !res.querySelector('.switch')){
+  new MutationObserver(()=>{ if(window.lastRun && !res.classList.contains('hide') && !res.querySelector('.switch')){
       const x=document.createElement('button'); x.className='btn b-red switch'; x.textContent=label(); x.onclick=go;
       const home=res.querySelector('#bHome'); home ? home.parentNode.insertBefore(x,home) : res.appendChild(x); } })
     .observe(res,{childList:true,subtree:true});
@@ -661,7 +741,7 @@ function resetSessionView(){
   $('#steps').innerHTML='';
   $('#answerBox').classList.add('hide');
   ['bFlip','bResume','bSwitch','bRestart'].forEach(id=>{ const b=$('#'+id); b&&b.classList.add('hide'); });
-  $('#bNext').classList.remove('hide'); $('#bRepeat').classList.remove('hide');
+  $('#bNext').classList.remove('hide'); $('#bRepeat').classList.remove('hide'); $('#bPrev').classList.remove('hide'); $('#bPrev').disabled=true;
   $('#session').classList.remove('restored','live-on');
   ui('🔊','Getting ready…','','','');
 }
@@ -675,4 +755,87 @@ function resetSessionView(){
   // switching mode while a session screen is already open (e.g. Listen -> Drill via the switch button)
   ['bSwitch','bRestart','bQuickAgain','bResume'].forEach(id=>{ const b=$('#'+id); b&&b.addEventListener('click',()=>resetSessionView(),true); });
   const _stop=stopAll; stopAll=function(){ _stop(); if(!$('#session').classList.contains('hide')) resetSessionView(); };
+})();
+
+
+/* ---------- last session memory: Start over / Drill buttons work for EVERY listen and drill session ---------- */
+(function(){
+  const _rl=runListen, _rd=runDrill, _rm=runMock;
+  runListen=function(ids,title){ window.lastRun={ids:[...ids],title:String(title||''),mode:'listen',markDay:((m)=>m?+m[1]:false)(/^Day (\d+)/.exec(String(title||'')))}; return _rl.apply(this,arguments); };
+  runDrill=function(ids,title,markDay){ window.lastRun={ids:[...ids],title:String(title||''),mode:'drill',markDay:(typeof markDay==='number'?markDay:!!markDay)}; return _rd.apply(this,arguments); };
+  runMock=function(){ window.lastRun=null; return _rm.apply(this,arguments); };           // a mock interview draws new random questions
+
+  const drillTitle=t=>/^Day \d+/.test(t)?t.replace(/^(Day \d+).*/,'$1 drill'):t;
+  function rerun(mode){
+    const r=window.lastRun; if(!r) return;
+    stopAll(); const ids=[...r.ids];
+    if(mode==='listen') runListen(ids,r.title); else runDrill(ids,drillTitle(r.title),r.markDay);
+  }
+  window.restartRun=function(){
+    const r=window.lastRun; if(!r) return;
+    if(window.quickSet&&window.launchQuick) return window.launchQuick({ids:[...r.ids],mode:r.mode});   // keeps the Quick practice memory in sync
+    rerun(r.mode);
+  };
+  window.switchRun=function(){
+    const r=window.lastRun; if(!r) return; const to=r.mode==='listen'?'drill':'listen';
+    if(window.quickSet&&window.launchQuick) return window.launchQuick({ids:[...r.ids],mode:to});
+    rerun(to);
+  };
+
+  // Listening complete: Repeat / Next / Pause make no sense any more, offer Start over and Drill instead
+  const _finish=finish;
+  finish=function(){
+    _finish();
+    const r=window.lastRun, inSession=!$('#session').classList.contains('hide');
+    if(r&&r.mode==='listen'&&inSession){
+      ['bPrev','bRepeat','bNext','bPause'].forEach(id=>$('#'+id).classList.add('hide'));
+      const rs=$('#bRestart'), sw=$('#bSwitch');
+      rs.textContent='↻ Start over (all questions)'; rs.classList.remove('hide');
+      sw.textContent='🎤 Start in Drill mode'; sw.classList.remove('hide');
+    }
+  };
+})();
+
+
+/* ---------- Repeat / Previous / Next buttons ---------- */
+$('#bRepeat').onclick=()=>navigate('repeat');
+$('#bPrev').onclick=()=>navigate('prev');
+$('#bNext').onclick=()=>navigate('next');
+
+
+/* ---------- plan day squares: tap a day to Listen or Drill it (the current day does not change) ---------- */
+(function(){
+  const panel=$('#dayPanel'), grid=$('#planTbl'); let sel=0;
+  const idsFor=d=>todaysNew(d);
+  const applySel=()=>grid.querySelectorAll('.d').forEach(b=>b.classList.toggle('sel',+b.dataset.day===sel));
+  function close(){ sel=0; panel.classList.add('hide'); applySel(); }
+  function open(d){
+    sel=d; const p=PLAN[d-1], cur=dayIndex(), ids=idsFor(d), isMock=p.type==='mock';
+    $('#dpTitle').textContent=`Day ${d}: ${p.title}`;
+    const bits=[d===cur?'Today':d<cur?'Earlier day':'Upcoming'];
+    if(P.done[d]) bits.push('✓ Done');
+    bits.push(isMock?`${S.s65?10:20} random questions, like the real test`:`${ids.length} question${ids.length===1?'':'s'}`);
+    $('#dpMeta').textContent=bits.join(' · ');
+    $('#dpListen').classList.toggle('hide',isMock); $('#dpDrill').classList.toggle('hide',isMock); $('#dpMock').classList.toggle('hide',!isMock);
+    panel.classList.remove('hide'); applySel();
+  }
+  grid.addEventListener('click',e=>{
+    const b=e.target.closest&&e.target.closest('button.d'); if(!b) return;
+    const d=+b.dataset.day; if(!(d>=1&&d<=30)) return;
+    d===sel?close():open(d);
+  });
+  function start(fn){
+    const d=sel; if(!d) return;
+    stopAll(); window.quickSet=null; window.mockDay=0;
+    ['bRestart','bSwitch'].forEach(id=>$('#'+id).classList.add('hide'));
+    const cl=$('#crumbLabel'); if(cl) cl.textContent='Day '+d;
+    try{ if('wakeLock' in navigator) navigator.wakeLock.request('screen').catch(()=>{}); }catch(e){}
+    close(); fn(d);
+  }
+  $('#dpListen').onclick=()=>start(d=>runListen(idsFor(d),`Day ${d}: ${PLAN[d-1].title}`));
+  $('#dpDrill').onclick=()=>start(d=>runDrill(shuffle(idsFor(d)),`Day ${d} drill`,d));          // marks THAT day done, not today
+  $('#dpMock').onclick=()=>start(d=>{ window.mockDay=d; runMock(); });
+  $('#dpClose').onclick=close;
+  $('#bMock').addEventListener('click',()=>{ window.mockDay=0; },true);                         // the regular mock button is not tied to a plan day
+  const _r=refresh; refresh=function(){ _r(); applySel(); };
 })();

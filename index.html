@@ -7,10 +7,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0d1f5c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Civics Coach">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Civics Coach - Audio Study (2025 Test)</title>
-<link rel="stylesheet" href="css/styles.css?v=20261207n">
+<link rel="stylesheet" href="css/styles.css?v=20261209h">
 </head>
 <body class="gated">
 <noscript><div style="padding:24px;font:16px sans-serif">Civics Coach needs JavaScript to run. Please enable it and reload the page.</div></noscript>
@@ -22,6 +26,7 @@
     <div class="glass pill" id="streak">🔥 Start a streak</div>
     <div class="glass pill" id="dayLabel"></div>
     <button class="glass pill" id="themeBtn" aria-label="Change theme">🌓</button>
+    <button class="glass pill hide" id="installBtn" title="Install Civics Coach on this device">⬇ Install app</button>
     <button class="glass pill hide" id="signOutBtn">⎋ Sign out</button>
   </div>
 </header>
@@ -75,6 +80,16 @@
  <h3 class="h">30-day plan <small>Dec 7 &rarr; Jan 5</small></h3>
  <section class="glass plan">
   <div class="days" id="planTbl"></div>
+  <div class="mut" style="margin-top:12px;font-size:12.5px">Tap any day to listen to it or drill it.</div>
+  <div class="dayPanel hide" id="dayPanel" role="region" aria-live="polite">
+    <div class="dpText"><b id="dpTitle"></b><span class="mut" id="dpMeta"></span></div>
+    <div class="dpBtns">
+      <button type="button" class="btn b-gold" id="dpListen">🎧 Listen</button>
+      <button type="button" class="btn b-red" id="dpDrill">🎤 Drill</button>
+      <button type="button" class="btn b-red hide" id="dpMock">🧑&zwj;⚖️ Start mock interview</button>
+      <button type="button" class="ghost" id="dpClose">Close</button>
+    </div>
+  </div>
   <div class="legend"><span><i style="background:var(--blue)"></i>Today</span><span><i style="background:rgba(24,179,137,.5)"></i>Done</span><span><i style="border:2px solid var(--gold)"></i>Mock interview</span><span><i style="background:var(--gold)"></i>Final</span></div>
  </section>
 
@@ -135,16 +150,21 @@
       <div class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </div>
     <div id="micMsg"></div>
+    <form class="row" id="typeRow" autocomplete="off">
+      <input id="typed" type="text" maxlength="200" placeholder="…or type your answer here" aria-label="Type your answer" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button id="bSubmit" type="submit" class="btn b-gold">Submit</button>
+    </form>
     <button class="ghost" id="bSkip">🤷 I don&rsquo;t know</button>
   </div>
   <div class="result" id="res"></div>
   </div>
   <div class="ctrls">
     <button class="btn b-gold hide" id="bResume">▶ Resume where I left off</button>
+    <button class="ghost" id="bPrev">⏮ Previous question</button>
     <button class="ghost" id="bRepeat">↺ Repeat question</button>
     <button class="ghost hide" id="bFlip">✎ Grade wrong? Flip it</button>
     <button class="ghost hide" id="bPause">⏸ Pause</button>
-    <button class="ghost" id="bNext">⏭ Next</button>
+    <button class="ghost" id="bNext">Next question ⏭</button>
     <button class="btn b-red hide" id="bSwitch">🎤 Drill these same questions</button>
     <button class="btn b-gold hide" id="bRestart">↻ Start over (same questions)</button>
   </div>
@@ -155,7 +175,7 @@
 <footer class="foot">
   <div class="copy">&copy; <span id="copyYear">2026</span> Civics Coach. All rights reserved.</div>
   <div class="copy">Designed &amp; built by <b>Julian Mercado</b></div>
-  <div class="copy"><a href="#privacy" id="privacyLink">Privacy &amp; Cookies</a></div>
+  <div class="copy"><a href="#privacy" id="privacyLink">Privacy &amp; Cookies</a> &middot; <a href="privacy.html" id="privacyPage" target="_blank" rel="noopener">Privacy policy page</a></div>
 </footer>
 </div>
 <div class="authOverlay hide" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
@@ -196,6 +216,6 @@
     <p class="mut" style="font-size:12.5px;margin:14px 0 0;text-align:center">Saved only on this device. Nothing is sent anywhere.</p>
   </div>
 </div>
-<script src="js/consent.js?v=20261207n"></script>
+<script src="js/consent.js?v=20261209h"></script>
 </body>
 </html>

@@ -332,3 +332,50 @@ body:not(.gated) .cookieOverlay{background:rgba(5,10,28,.78);backdrop-filter:blu
 #privacyLink{color:color-mix(in srgb,var(--blue) 72%,var(--ink));font-weight:700;text-decoration:underline;text-underline-offset:3px}
 #privacyLink:hover{text-decoration:none}
 @media (max-width:520px){.cookieCard{padding:20px}.cookieCard h2{font-size:23px}}
+
+/* typed answer row (alongside the mic) */
+#typeRow{margin:6px auto 8px;max-width:560px}
+#typeRow input{min-height:50px}
+#typeRow .btn{white-space:nowrap}
+@media (max-width:700px){#typeRow{flex-direction:column}#typeRow .btn{width:100%}}
+
+/* answer panel while the question is still being read: visible but disabled */
+#answerBox.waiting{opacity:.5;filter:grayscale(.35)}
+#answerBox.waiting *{cursor:not-allowed}
+#answerBox.waiting .wave i{animation:none!important;opacity:.25}
+#bMic:disabled{background:linear-gradient(135deg,#8a94b5,#5d6788);box-shadow:none;transform:none}
+#answerBox button:disabled,#answerBox input:disabled{cursor:not-allowed}
+#typeRow input:disabled{background:var(--surface2)}
+
+/* previous / next question buttons */
+.ctrls button:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+#session.restored #bPrev{display:none!important}
+
+/* clickable plan days + panel */
+button.d{font:inherit;font-size:12px;font-weight:700;padding:0;cursor:pointer;transition:transform .15s,box-shadow .2s}
+button.d:hover{transform:translateY(-2px);box-shadow:0 6px 16px var(--glow)}
+button.d:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.d.sel{outline:3px solid var(--gold);outline-offset:2px}
+.dayPanel{margin-top:14px;padding:14px 16px;border-radius:18px;background:var(--surface);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;animation:in .25s ease}
+.dpText{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 220px}
+.dpText b{font:700 17px Georgia,serif;overflow-wrap:anywhere}
+.dpBtns{display:flex;gap:8px;flex-wrap:wrap}
+.dpBtns .btn,.dpBtns .ghost{min-height:46px}
+@media (max-width:700px){.dpBtns{width:100%}.dpBtns .btn{flex:1 1 auto}}
+
+/* install button */
+#installBtn{cursor:pointer;font-weight:800;color:#2b1d00;background:linear-gradient(135deg,var(--gold2),var(--gold));border-color:transparent;box-shadow:0 4px 14px rgba(242,181,58,.35)}
+#installBtn:hover{transform:translateY(-1px)}
+
+/* standalone privacy page */
+.policyPage{min-height:100vh;min-height:100dvh}
+.policy{padding:28px 30px;margin-bottom:8px}
+.policy h2{font-size:30px;margin:0 0 4px}
+.policy h3{font:700 19px Georgia,serif;margin:24px 0 6px}
+.policy p{margin:8px 0}.policy ul{margin:8px 0;padding-left:22px}.policy li{margin:6px 0}
+.policy code{font-size:13px;padding:1px 6px;border-radius:6px;background:var(--bg2)}
+.policy a{color:color-mix(in srgb,var(--blue) 72%,var(--ink));font-weight:700}
+.pills a.pill{text-decoration:none}
+#privacyPage{color:color-mix(in srgb,var(--blue) 72%,var(--ink));font-weight:700;text-decoration:underline;text-underline-offset:3px}
+@media (max-width:700px){.policy{padding:20px 18px}.policy h2{font-size:25px}}

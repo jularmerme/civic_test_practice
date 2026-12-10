@@ -3,9 +3,9 @@
    Only the consent record itself is written before acceptance. */
 (function(){
 'use strict';
-var POLICY=1, KEY='civ_consent', SV='20261207n';
+var POLICY=1, KEY='civ_consent', SV='20261209h';
 var CONTACT_EMAIL='';                                   // optional: put a public contact email here to show it in the notice
-var UPDATED='December 7, 2026';
+var UPDATED='December 9, 2026';
 var booted=false;
 var $=function(s){ return document.querySelector(s); };
 
@@ -15,7 +15,7 @@ function setConsent(){ try{ localStorage.setItem(KEY,JSON.stringify({accepted:tr
 function loadApp(){
   if(booted) return; booted=true;
   document.body.classList.remove('gated');
-  var list=['js/data.js','js/app.js','js/auth.js'];
+  var list=['js/data.js','js/app.js','js/auth.js','js/pwa.js'];
   (function next(i){
     if(i>=list.length) return;
     var s=document.createElement('script'); s.src=list[i]+'?v='+SV;
@@ -37,13 +37,14 @@ var NOTICE=`
 <ul>
 <li><code>civ_consent</code>: your choice on this notice.</li>
 <li><code>civ_users</code>, <code>civ_current</code>, <code>civ_lock</code>: your account (name, email, internal ID, a salted password hash, never the password itself), who is signed in, and a failed-sign-in counter.</li>
-<li><code>civ_progress</code>, <code>civ_settings</code>, <code>civ_session</code>, <code>civ_lastquick</code>, <code>civ_quickids</code>, <code>civ_qcount</code>, <code>civ_theme</code>: your study progress, preferences, and the session in progress so you can resume it after a refresh. The session may briefly keep the text of answers you spoke.</li>
+<li><code>civ_progress</code>, <code>civ_settings</code>, <code>civ_session</code>, <code>civ_lastquick</code>, <code>civ_quickids</code>, <code>civ_qcount</code>, <code>civ_theme</code>: your study progress, preferences, and the session in progress so you can resume it after a refresh. The session may briefly keep the text of answers you spoke or typed.</li>
 <li><code>civ_fs</code> (IndexedDB): a link to a <code>users.json</code> file, only if you choose one.</li>
+<li>Offline copy (Cache Storage): after you accept, a service worker saves a copy of the app&rsquo;s own files (pages, styles, scripts, icons) so it can be installed and work without internet. It never stores your account or answers.</li>
 <li>When you run the app with <code>npm start</code>, your accounts are also saved in <code>data/users.json</code> in the project folder on your own computer.</li>
 </ul>
 
 <h3>4. Microphone and speech</h3>
-<p>The microphone is used only after you allow it in your browser, to hear your spoken answers. The app does not record or store audio. Speech recognition is performed by your browser's own service (for example Google for Chrome, Microsoft for Edge), which receives the audio under its own privacy policy. Some browser voices that read questions aloud may also use an online service.</p>
+<p>The microphone is used only after you allow it in your browser, to hear your spoken answers; you can also type answers instead. The app does not record or store audio. Speech recognition is performed by your browser's own service (for example Google for Chrome, Microsoft for Edge), which receives the audio under its own privacy policy. Some browser voices that read questions aloud may also use an online service.</p>
 
 <h3>5. We do not sell or share your information</h3>
 <p>We do not sell or share personal information, we do not use it for targeted advertising or profiling, and we do not send it to any third party. Your browser's Global Privacy Control signal is respected: there is nothing to opt out of. Your data stays on your device.</p>

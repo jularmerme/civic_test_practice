@@ -50,3 +50,8 @@ Q23, 29, 30, 38, 39, 57, 61, 62 depend on who holds office. Check https://www.us
 - The app sets no cookies and has no analytics, ads or third-party scripts. It uses local storage / IndexedDB only for the account, progress and settings.
 - The notice is reopened from the footer link "Privacy & Cookies", where consent can be withdrawn and local data erased.
 - Optional: set `CONTACT_EMAIL` at the top of `js/consent.js` to show a contact address in the notice.
+
+## Install as an app (PWA)
+- `manifest.webmanifest`, `sw.js`, `js/pwa.js` and `icons/` make the app installable and available offline (HTTPS or localhost only).
+- Step-by-step for GitHub Pages, the QR code and Android: `docs/INSTALL_ANDROID.md`.
+- Google Play / APK: `docs/ANDROID_PLAY_STORE.md`. The public privacy policy is `privacy.html`.

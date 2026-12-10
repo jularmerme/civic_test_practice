@@ -14,10 +14,11 @@ const PORT = parseInt(process.env.PORT, 10) || 3000;
 const DATA_DIR = path.join(ROOT, 'data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const MAX_BODY = 5 * 1024 * 1024;
-const ALLOWED = ['index.html', 'css' + path.sep, 'js' + path.sep];          // only the web app is served as static files
+const ALLOWED = ['index.html', 'privacy.html', 'sw.js', 'manifest.webmanifest', 'css' + path.sep, 'js' + path.sep, 'icons' + path.sep];          // only the web app is served as static files
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
 };
 const SEC = {
